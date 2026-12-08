@@ -8,7 +8,7 @@ CoordMode("Mouse", "Client")
 SendMode("Event")
 SetMouseDelay(100)
 
-; CasterLiveAutomation 1.0. Interactive Windows scheduler, protocol 1.0.
+; CasterLiveAutomation 1.1. Interactive Windows scheduler, protocol 1.1.
 ; Non eseguire azioni senza sessione confermata. Il pannello puo' essere nascosto.
 wCfg := A_ScriptDir "\CasterLiveAutomation_Settings.ini"
 wLogFilePath := A_ScriptDir "\CasterLiveAutomation_Log.txt"
@@ -30,8 +30,8 @@ try {
         FileAppend("[Session]`r`n", wRuntime, "UTF-16")
         IniWrite("idle", wRuntime, "Session", "Status")
     }
-    WLog("WORKER 1.0 AVVIATO | pianificazioni multiple con controllo conflitti")
-    WState("WorkerVersion", "1.0")
+    WLog("WORKER 1.1 AVVIATO | pianificazioni multiple con controllo conflitti")
+    WState("WorkerVersion", "1.1")
     WState("WorkerStartedAt", A_Now)
     SetTimer(MCheck, 5000)
     MCheck()
@@ -125,10 +125,7 @@ MCheck(*) {
             return
         }
         today := SubStr(now, 1, 8) "000000"
-        for job in jobs {
-            if job["Enabled"] != "1" || !SAllowed(job, today)
-                continue
-            event := SOccurrence(job, today)
+        for event in SOccurrencesOnDay(jobs, today) {
             late := DateDiff(now, event["Start"], "Seconds")
             if late < 0 || late > 180
                 continue

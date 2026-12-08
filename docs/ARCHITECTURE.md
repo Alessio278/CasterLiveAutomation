@@ -1,4 +1,4 @@
-# Architettura di CasterLiveAutomation 1.0
+# Architettura di CasterLiveAutomation 1.1
 
 ## Componenti
 
@@ -6,13 +6,15 @@
 - `CasterLiveAutomation_ScheduleLib.ahk`: libreria condivisa per serializzazione, validazione, risoluzione di ricorrenze/date eccezionali e controllo conflitti.
 - `CasterLiveAutomation_Worker.ahk`: motore indipendente (timer a 5 secondi) con funzioni di esecuzione dei clic ricavate dalla V3.11 funzionante.
 
+- `CasterLiveAutomation_Updates.ahk`: incluso solo nella GUI. Una richiesta HTTPS asincrona legge la destinazione di `releases/latest`; il tag atteso ha forma `vX.Y`. Il risultato viene mostrato nella scheda Aggiornamenti.
+
 ## Schema
 
 Le schedulazioni sono in `CasterLiveAutomation_Schedules.ini`, **separato** dalla configurazione principale e dallo stato runtime. Alla prima esecuzione il file viene creato con `Ids=` vuoto; **nessuna schedulazione viene aggiunta né importata automaticamente**. Ogni voce registra `Id`, `Name`, `Enabled`, `StartTime`, `EndTime`, `Days`, `Dates`. Le date in `Dates` sono giorni di **inizio** dell'evento e si sommano alle ricorrenze.
 
 Il sistema usa un solo programma `Config.ExePath` e sequenze `StepsStart`/`StepsClose`, condivisi da tutte le righe. Non esegue schedulazioni simultanee.
 
-La libreria riconosce un intervallo `23:00-02:00` come fine nel giorno successivo. Gli intervalli durano sempre meno di 24 ore. Il validator confronta le ricorrenze su due settimane e ciascuna eccezione con i giorni vicini, distinguendo gli eventi contigui da quelli sovrapposti.
+La libreria riconosce un intervallo `23:00-02:00` come fine nel giorno successivo. Gli intervalli durano sempre meno di 24 ore. Il campo `Dates` accetta date singole `YYYY-MM-DD` e annuali `MM-DD` separate da `|`. Per ciascuna riga basta che una regola corrisponda: il Worker usa una sola occorrenza per data di avvio. Il controllo dei conflitti considera giorni adiacenti, date singole nei loro anni reali, anni comuni e bisestili e le sette possibili posizioni settimanali di una festività.
 
 ## Stato e idempotenza
 
@@ -34,4 +36,4 @@ I valori `kind` supportati sono `open`, `click`, `wait`, `close`. Il passo `open
 
 Al primo avvio, `V3.Paused=1` e il pannello propone **Riprendi automazione**: il Worker non avvia il timer operativo finché l'utente non abilita l'automazione. Se il calendario viene ricreato perché assente, lo stato viene nuovamente messo in pausa. Il comando Riprendi richiede almeno una schedulazione attiva, un eseguibile valido e coordinate valide per i clic previsti. Le sequenze predefinite sono START `open, LOGIN, STOP×3, SEND` e CLOSE `SEND, NEXT, close`; le sequenze esistenti non vengono sovrascritte.
 
-La GUI permette il salvataggio di una configurazione incompleta, segnala gli eventuali passi non pronti e imposta `V3.Paused=1` prima di aggiornare l'INI. Il Worker verifica le coordinate richieste prima di eseguire uno START o un CLOSE. La logica di calendario in `CasterLiveAutomation_ScheduleLib.ahk` non è stata modificata.
+La GUI permette il salvataggio di una configurazione incompleta, segnala gli eventuali passi non pronti e imposta `V3.Paused=1` prima di aggiornare l'INI. Il Worker verifica le coordinate richieste prima di eseguire uno START o un CLOSE.

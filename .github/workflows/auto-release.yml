@@ -113,6 +113,10 @@ jobs:
             if (-not (Test-Path $path)) { throw "Missing release asset: $path" }
           }
           $notes = 'CasterLiveAutomation stable release. Includes the Windows GUI and separate Worker executable. Automated source checks, AutoHotkey calendar tests and compilation run in CI. These checks cannot verify real CasterLive DJ playback, GUI focus or complete START/CLOSE behavior; test the setup under supervision before unattended use. Future updates may be published as needed.'
+          $changelog = Get-Content CHANGELOG.md -Raw
+          $heading = [regex]::Escape("## [$version]")
+          $entry = [regex]::Match($changelog, "(?ms)^$heading[^\n]*\n(.*?)(?=^## |\z)")
+          if ($entry.Success) { $notes = $entry.Groups[1].Value.Trim() + "`n`n" + $notes }
           $title = "CasterLiveAutomation $version"
           $args = @('release', 'create', $env:RELEASE_TAG, $zip, $sha,
                     '--title', $title, '--notes', $notes, '--generate-notes',

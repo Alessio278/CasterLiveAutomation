@@ -1,4 +1,4 @@
-# V1.0 acceptance checklist - Windows
+# V1.1 acceptance checklist - Windows
 
 **Status:** PREPARED, NOT COMPLETED on Windows in this session. Never run these tests on a live broadcast.
 
@@ -16,6 +16,9 @@
 - [ ] Missing/empty button coordinates can be saved, but clicking them is blocked.
 - [ ] Defaults: OPEN -> LOGIN -> STOP x3 -> SEND and SEND -> NEXT -> CLOSE.
 - [ ] Recurring days, extra dates, overnight intervals and overlap rejection work; no duplicate start for an extra date already covered by weekdays.
+- [ ] In each UI language, check Every year, add 25/12, uncheck it and add 25/12/2027. Select Saturday, save, reopen, duplicate (disabled), remove one date, and verify both date types survive as intended.
+- [ ] With all three rules selected for Saturday 25/12/2027, confirm one session token, one START and one CLOSE in a supervised test. Confirm a different enabled schedule with overlapping hours is rejected.
+- [ ] Select 29/02 directly in annual mode while the current year is a common year.
 - [ ] Saved schedules/coordinates survive an update; rollback from a backup is possible.
 
 ## Worker and real-window safety
@@ -27,8 +30,15 @@
 - [ ] A Caster window with invalid 0x0 client geometry produces an error **without desktop clicks**.
 - [ ] A resized window or wrong HWND fails closed rather than clicking in the wrong application.
 - [ ] Session state is kept across Worker restart; a close/error never causes blind SEND retries.
-- [ ] Startup shortcut is updated to the V1.0 source entry point or the compiled GUI EXE.
+- [ ] Startup shortcut is updated to the V1.1 source entry point or the compiled GUI EXE.
 - [ ] Both GUI and Worker stop correctly; no duplicate old process exists.
+
+## GitHub updates
+
+- [ ] Run `tests/update_cases.ahk` with AutoHotkey v2. It exercises newer/equal/older versions, nonstandard URLs, absent releases and HTTP errors offline.
+- [ ] On Windows, check the installed version and manual result in each UI language. Follow the button to the correct repository or version.
+- [ ] Start with automatic checks enabled, including tray startup. Verify the panel remains responsive offline. Disable automatic checks, restart, and verify only a manual check makes a request.
+- [ ] With a newer stable release, verify one notification for its tag and that the GUI leaves the running Worker and active schedule alone.
 
 ## Distribution acceptance
 

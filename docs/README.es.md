@@ -2,7 +2,7 @@
 
 ![CasterLiveAutomation](../assets/branding/CasterLiveAutomation-logo.png)
 
-**Versión 1.0 - versión estable y definitiva**  
+**Versión 1.1**  
 **Created by @Alessio278**
 
 [English](../README.md) | [Italiano](README.it.md) | [Français](README.fr.md)
@@ -17,14 +17,22 @@ CasterLiveAutomation automatiza el inicio y el cierre de CasterLive DJ en Window
 - Interfaz oscura, cuatro idiomas, bandeja del sistema y diagnóstico.
 - Primera ejecución **EN PAUSA y sin programaciones**.
 
+## Fechas anuales
+
+En el editor, marca **Cada año**, elige el día y el mes y pulsa **Añadir**. Para una fecha puntual, deja la casilla desmarcada y elige también el año. Si Navidad cae en sábado y la misma programación incluye los sábados y el 25 de diciembre, solo se inicia una sesión. El 29 de febrero se aplica solo en los años bisiestos.
+
+## Actualizaciones
+
+La aplicación busca nuevas versiones al iniciarse y cada 24 horas, también en la bandeja del sistema. En **Actualizaciones** puedes desactivar la búsqueda automática, pulsar **Buscar ahora** o abrir la versión en GitHub. Una notificación avisa de las nuevas versiones. La instalación es manual.
+
 ## Instalación
 
-Instala AutoHotkey v2 y CasterLive DJ por separado. Mantén los tres archivos `.ahk` juntos y ejecuta `CasterLiveAutomation.ahk`. Selecciona la aplicación, añade una programación, configura los botones utilizados y pulsa **Reanudar**. Realiza una prueba supervisada sin emisión en directo.
+Instala AutoHotkey v2 y CasterLive DJ por separado. Mantén los cuatro archivos `.ahk` juntos y ejecuta `CasterLiveAutomation.ahk`. Selecciona la aplicación, añade una programación, configura los botones utilizados y pulsa **Reanudar**. Realiza una prueba supervisada sin emisión en directo.
 
 Para compilaciones de Windows consulta [WINDOWS_BUILD.md](WINDOWS_BUILD.md); no se ha comprobado una distribución `.exe` en esta sesión. Más información en el [README principal](../README.md).
 
 ## Seguridad
 
-Windows debe estar desbloqueado y con la sesión iniciada para simular clics. La aplicación detiene las acciones cuando no puede verificar la ventana. Un indicador verde no garantiza que el sonido esté emitiéndose. **La versión 1.0 es la primera versión estable y definitiva; podrían publicarse futuras actualizaciones.** Las comprobaciones automáticas no sustituyen una prueba supervisada con CasterLive DJ.
+Windows debe estar desbloqueado y con la sesión iniciada para simular clics. La aplicación detiene las acciones cuando no puede verificar la ventana. Un indicador verde no garantiza que el sonido esté emitiéndose. Las comprobaciones automáticas no sustituyen una prueba supervisada con CasterLive DJ.
 
 Código fuente MIT; el intérprete AutoHotkey tiene su propia licencia. No publiques datos de configuración ni registros personales. **Created by @Alessio278**.

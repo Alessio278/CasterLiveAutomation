@@ -48,4 +48,12 @@ assert 'Test-WindowsProcessRunner.ps1' in windows_workflow
 for workflow in (release_workflow, windows_workflow, (r / '.github/workflows/static-checks.yml').read_text(encoding='utf-8-sig')):
     assert 'actions/checkout@v4' not in workflow and 'actions/setup-python@v5' not in workflow, 'Deprecated Node.js 20 action version'
 
+# The release GUI needs its updater include in both source and compiled builds.
+updates_file = 'CasterLiveAutomation_Updates.ahk'
+assert (r / updates_file).is_file()
+assert f'#Include {updates_file}' in main and updates_file not in worker
+assert (r / 'tests/update_cases.ahk').is_file() and 'tests/update_cases.ahk' in calendar_runner
+assert 'SetTimer(StartAutomaticUpdateCheck, 86400000)' in main
+assert 'SetTimer(() => StartAutomaticUpdateCheck(), -2000)' in main
+
 print(f'PASS: v{version} public release contracts; no private context required')

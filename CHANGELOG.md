@@ -2,6 +2,14 @@
 
 Significant project changes. Public versions use two components (`1.0`, `1.1`, `2.0`), independently of the original internal script and Worker protocol names.
 
+## [1.1] - Prepared 2026-12-08
+
+- Add the Updates tab in all four languages. Check the project’s public GitHub releases at startup and every 24 hours, with manual checks, an opt-out and a notification for a newer version.
+- Add annual extra start dates with the **Every year** option. Combine them with one-off dates and weekdays in the same schedule. New schedules start with no implicit date.
+- Run a single START/CLOSE session when several rules match one schedule on the same day. February 29 runs only in leap years.
+- Check overlaps between different enabled schedules across weekdays, annual dates, specific years and midnight boundaries. Contiguous intervals remain valid.
+- Read existing 1.0 schedules directly. Update the GUI and Worker together.
+
 ## [1.0] - Stable version (designated 2026-11-20)
 
 - Added original simplified branding assets (horizontal logo, square PNG, multi-size Windows ICO), used in the GUI title, tray, README, and Windows build configuration.

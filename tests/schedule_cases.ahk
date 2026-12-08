@@ -38,6 +38,60 @@ try {
     ; La stessa data presente anche tra i ricorrenti deve valere una sola volta.
     friday["Dates"] := "2026-11-06"
     SValidateAll([friday])
+    ; Christmas 2027 is a Saturday. The Worker consumes this exact occurrence list.
+    holiday := saturday.Clone()
+    holiday["Dates"] := "12-25|2027-12-25"
+    SValidateAll([holiday])
+    other := friday.Clone()
+    other["StartTime"] := "08:00"
+    other["EndTime"] := "09:00"
+    SValidateAll([holiday, other])
+    events := SOccurrencesOnDay([holiday], "20271225000000")
+    Assert(events.Length = 1 && events[1]["Token"] = "2_202712252300", "one start for three matching rules")
+    Assert(events[1]["End"] = "20271226020000", "one overnight close")
+    holiday["Days"] := ""
+    Assert(SAllowed(holiday, "20281225000000"), "annual date repeats on Monday")
+    Assert(!SAllowed(holiday, "20281224000000"), "annual date has no adjacent start")
+    Assert(InStr(SNextEvent([holiday], "20281224230000", 2), "25/12/2028 23:00"), "annual preview")
+
+    special["Dates"] := "12-31"
+    conflictSpecial["Dates"] := "01-01"
+    AssertConflicts([special, conflictSpecial], "annual cross-year overnight")
+    conflictSpecial["StartTime"] := "02:00"
+    SValidateAll([special, conflictSpecial])
+    conflictSpecial["StartTime"] := "01:00"
+    conflictSpecial["Dates"] := "2150-01-01"
+    AssertConflicts([special, conflictSpecial], "annual vs distant one-off")
+    conflictSpecial["Dates"] := "2150-01-02"
+    SValidateAll([special, conflictSpecial])
+    conflictSpecial["Dates"] := ""
+    conflictSpecial["Days"] := "Friday"
+    AssertConflicts([special, conflictSpecial], "annual overnight vs recurring weekday")
+    special["Dates"] := "02-29"
+    for weekday in SWeekdays() {
+        conflictSpecial["Days"] := weekday
+        AssertConflicts([special, conflictSpecial], "leap day overnight vs " weekday)
+    }
+    conflictSpecial["Days"] := ""
+    conflictSpecial["Dates"] := "03-01"
+    AssertConflicts([special, conflictSpecial], "leap day into March")
+    special["Dates"] := "02-28"
+    AssertConflicts([special, conflictSpecial], "common-year February into March")
+    conflictSpecial["Dates"] := "2028-03-01"
+    SValidateAll([special, conflictSpecial])
+    special["Dates"] := "02-29"
+    Assert(SAllowed(special, "20280229000000"), "leap day allowed")
+    Assert(!SAllowed(special, "21000301000000") && !SAllowed(special, "21000228000000"), "no substitute in 2100")
+    conflictSpecial["Enabled"] := "0"
+    SValidateAll([special, conflictSpecial])
+    for invalid in ["02-30", "04-31", "00-25", "13-01", "2-29", "25/12", "2027-02-29", "12-25|12-25"] {
+        special["Dates"] := invalid
+        rejected := false
+        try SValidJob(special)
+        catch Error as e
+            rejected := InStr(e.Message, "Data ")
+        Assert(rejected, "invalid or duplicate date accepted: " invalid)
+    }
     FileAppend("PASS schedule logic`n", "*")
     ExitApp(0)
 } catch Error as e {
@@ -51,7 +105,7 @@ Assert(value, message) {
 AssertConflicts(jobs, label) {
     conflict := false
     try SValidateAll(jobs)
-    catch Error
-        conflict := true
+    catch Error as e
+        conflict := InStr(e.Message, "Intervalli sovrapposti:")
     Assert(conflict, "Conflitto non rilevato: " label)
 }

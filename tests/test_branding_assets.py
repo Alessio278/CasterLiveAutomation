@@ -1,4 +1,4 @@
-"""Check V1.0 branding assets and source/build wiring without Windows tools."""
+"""Check current branding assets and source/build wiring without Windows tools."""
 from pathlib import Path
 import struct
 root=Path(__file__).resolve().parents[1]

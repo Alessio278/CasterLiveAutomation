@@ -1,4 +1,4 @@
-# Building the Windows distribution (V1.0)
+# Building the Windows distribution (V1.1)
 
 The program consists of **two cooperating Windows processes**: a GUI and a scheduling Worker. A compiled release therefore consists of **two EXEs**, not a single StagePad-style .NET single-file executable. Changing this requires a separate redesign and Windows testing.
 
@@ -14,7 +14,7 @@ From the repository root on Windows:
 .\scripts\Build-Windows.ps1
 ```
 
-The script checks compiler paths, compiles GUI and Worker, fails if either EXE is missing, and prepares `dist/CasterLiveAutomation-1.0-Windows-x64.zip`. The package must be unpacked into a **writable** directory with both executables together.
+The script checks compiler paths, compiles GUI and Worker, fails if either EXE is missing, and prepares `dist/CasterLiveAutomation-1.1-Windows-x64.zip`. The package must be unpacked into a **writable** directory with both executables together.
 
 ## Why the GUI launcher must be compiled differently
 
@@ -30,7 +30,7 @@ When running from source the GUI starts a second `.ahk` script via the AutoHotke
 6. Check both binaries close properly and no old Worker remains.
 7. Verify build integrity and third-party license notices; compute checksums for release files.
 
-Version 1.0 is designated stable. A successful automatic Windows compilation is a packaging check, **not** confirmation that real START/CLOSE or streaming succeeds with CasterLive DJ. Before unattended use, complete the operational checklist on an unlocked Windows desktop.
+A successful automatic Windows compilation is a packaging check, **not** confirmation that real START/CLOSE or streaming succeeds with CasterLive DJ. Before unattended use, complete the operational checklist on an unlocked Windows desktop.
 
 ## Application icon
 

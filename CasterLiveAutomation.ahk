@@ -1,13 +1,14 @@
 ﻿#Requires AutoHotkey v2.0
 #SingleInstance Force
 #Include CasterLiveAutomation_ScheduleLib.ahk
+#Include CasterLiveAutomation_Updates.ahk
 Persistent()
 SetTitleMatchMode(2)
 CoordMode("Mouse", "Client")
 SendMode("Event")
 SetMouseDelay(100)
 
-; CasterLiveAutomation 1.0 - Windows application. Runtime protocol 1.0.
+; CasterLiveAutomation 1.1 - Windows application. Runtime protocol 1.1.
 ; Worker: client coordinates are recalculated and validated before each click.
 ; Richiede AutoHotkey v2 e una sessione Windows interattiva e sbloccata.
 
@@ -45,6 +46,7 @@ gRuntimeFile := A_ScriptDir "\CasterLiveAutomation_Runtime.ini"
 gScheduleRows := []
 gScheduleEditor := ""
 gEditorDateList := []
+gUpdate := {request: 0, manual: false, started: 0, tag: "", checked: "", message: "Nessuna verifica eseguita."}
 
 try {
     CLAMigrateLegacyFiles(gCfg, gScheduleFile, gRuntimeFile, gLog)
@@ -85,7 +87,9 @@ try {
         gShownOnce := true
     } else
         LogLine("Avviata con Windows in area di notifica")
-    LogLine("GUI 1.0 PRONTA | " ScheduleNextSummary())
+    LogLine("GUI 1.1 PRONTA | " ScheduleNextSummary())
+    SetTimer(() => StartAutomaticUpdateCheck(), -2000)
+    SetTimer(StartAutomaticUpdateCheck, 86400000)
     ; Il worker controlla subito il calendario all'avvio.
 } catch Error as e {
     MsgBox("Impossibile avviare CasterLiveAutomation:`n" e.Message "`nRiga " e.Line, "CasterLiveAutomation", "Icon!")
@@ -277,9 +281,9 @@ WriteSteps(section, steps) {
 BuildWindow() {
     global gMain, gTabs, gControls, gCfg, gBrandIcon
 
-    ; CasterLiveAutomation 1.0: initial size 640x640, resizable.
+    ; CasterLiveAutomation 1.1: initial size 640x640, resizable.
     ; Le ListView mantengono la stessa altezza di riga; si ridimensiona solo il riquadro.
-    gMain := Gui("+Resize +MinSize640x640", "CasterLiveAutomation  |  1.0")
+    gMain := Gui("+Resize +MinSize640x640", "CasterLiveAutomation  |  1.1")
     gMain.BackColor := "151515"
     gMain.SetFont("s9 cF1F1F1", "Segoe UI")
 
@@ -289,7 +293,7 @@ BuildWindow() {
         gControls["brandIcon"] := gMain.Add("Picture", "x18 y10 w30 h30", gBrandIcon)
     gControls["title"] := gMain.Add("Text", "x57 y10 w421 h29", "CASTERLIVEAUTOMATION")
     gControls["title"].SetFont("s17 bold cF8F8F8", "Segoe UI")
-    gControls["version"] := gMain.Add("Text", "x510 y15 w106 h20 Right", "1.0")
+    gControls["version"] := gMain.Add("Text", "x510 y15 w106 h20 Right", "1.1")
     gControls["version"].SetFont("s9 bold cB5B5B5")
     gControls["brandSub"] := gMain.Add("Text", "x20 y40 w595 h19", "Created by @Alessio278")
     gControls["brandSub"].SetFont("s9 cABABAB")
@@ -299,7 +303,7 @@ BuildWindow() {
     gControls["details"].SetFont("s8 cAAAAAA")
     gControls["headerRule"] := gMain.Add("Text", "x18 y113 w604 h2 Background505050", "")
 
-    gTabs := gMain.Add("Tab3", "x12 y121 w616 h455 Background1D1D1D -Wrap", ["Panoramica", "Schedulazioni", "Sequenze", "Pulsanti"])
+    gTabs := gMain.Add("Tab3", "x12 y121 w616 h455 Background1D1D1D -Wrap", ["Panoramica", "Schedulazioni", "Sequenze", "Pulsanti", "Aggiornamenti"])
     gTabs.SetFont("s9 bold cF4F4F4", "Segoe UI")
     ; Dopo il cambio scheda forzare il ridisegno anche dei figli di Tab3.
     gTabs.OnEvent("Change", (*) => SetTimer(RedrawLocalizedGUI, -50))
@@ -396,6 +400,21 @@ BuildWindow() {
     gControls["defaultPoints"].OnEvent("Click", RestoreDefaultLabels)
     gControls["pointHelp"] := gMain.Add("Text", "x28 y538 w584 h23", "Senza X/Y: etichetta salvabile, clic non eseguibile. Registra: Ctrl+Maiusc+C.")
     gControls["pointHelp"].SetFont("s9 cAAAAAA")
+
+    gTabs.UseTab(5)
+    gControls["updateInstalled"] := gMain.Add("Text", "x28 y161 w584 h26")
+    gControls["updateInstalled"].SetFont("s11 bold")
+    gControls["updateRepo"] := gMain.Add("Text", "x28 y197 w584 h24", ReleasePage())
+    gControls["updateAuto"] := gMain.Add("CheckBox", "x28 y243 w584 h40")
+    gControls["updateAuto"].Value := IniRead(gCfg, "Updates", "Automatic", "1") != "0"
+    gControls["updateAuto"].OnEvent("Click", SetAutomaticUpdates)
+    gControls["updateResult"] := gMain.Add("Text", "x28 y304 w584 h36")
+    gControls["updateResult"].SetFont("s11 bold")
+    gControls["updateChecked"] := gMain.Add("Text", "x28 y345 w584 h24")
+    gControls["updateCheck"] := gMain.Add("Button", "x28 y394 w240 h33")
+    gControls["updateCheck"].OnEvent("Click", (*) => CheckRelease(true))
+    gControls["updateOpen"] := gMain.Add("Button", "x280 y394 w264 h33")
+    gControls["updateOpen"].OnEvent("Click", OpenReleasePage)
 
     gTabs.UseTab()
 
@@ -543,6 +562,9 @@ ResizeWindow(guiObj, minMax, w, h) {
             nextBtnX += thisBtnW + btnGap
         }
         gControls["pointHelp"].Move(28, pointButtonsY+45, contentW, 23)
+
+        for key in ["updateInstalled", "updateRepo", "updateAuto", "updateResult", "updateChecked"]
+            gControls[key].Move(28, , contentW)
 
         ; Footer: mantiene sei azioni senza sovrapposizioni, anche a 640px.
         keys := ["save", "startup", "testStart", "testClose", "openLog", "exit"]
@@ -1438,7 +1460,7 @@ EnsureWorker() {
     ; Evita che un vecchio ordine di arresto sopravviva al riavvio.
     IniWrite("0", gCfg, "State", "WorkerStopRequested")
     if WorkerHealthy() {
-        if IniRead(gCfg, "State", "WorkerVersion", "") != "1.0"
+        if IniRead(gCfg, "State", "WorkerVersion", "") != "1.1"
             throw Error("Un Worker incompatibile risulta attivo. Chiudi i vecchi processi AutoHotkey prima di usare CasterLiveAutomation.")
         return
     }
@@ -1656,7 +1678,7 @@ SAddNew(*) {
     job["Id"] := SNextId(jobs)
     job["Name"] := "Nuova schedulazione"
     job["Days"] := ""
-    job["Dates"] := FormatTime(A_Now, "yyyy-MM-dd")
+    job["Dates"] := ""
     job["StartTime"] := "20:00"
     job["EndTime"] := "22:00"
     SOpenEditor(job, true)
@@ -1748,10 +1770,15 @@ SOpenEditor(job, creating) {
         ed["dayChecks"][day] := cb
     }
     modal.Add("Text", "x22 y297 w535 h20", Tr("DATE ECCEZIONALI AGGIUNTIVE (GIORNI DI AVVIO)"))
-    ed["dateList"] := modal.Add("ListBox", "x22 y324 w265 h132 Background262626 cEFEFEF", ed["dates"])
+    ed["dateList"] := modal.Add("ListBox", "x22 y324 w265 h132 Background262626 cEFEFEF")
+    SEditorRefreshDates(ed)
     ed["date"] := modal.Add("DateTime", "x303 y326 w149 h27", "dd/MM/yyyy")
+    ; DTS_UPDOWN keeps the leap-year anchor out of the annual picker.
+    ed["annualDate"] := modal.Add("DateTime", "x303 y326 w149 h27 Hidden 0x1 Choose20000101 Range20000101-20001231", "dd/MM")
+    ed["annual"] := modal.Add("CheckBox", "x303 y363 w264 h25", Tr("Ogni anno"))
+    ed["annual"].OnEvent("Click", (*) => SEditorDateMode(ed))
     addDate := modal.Add("Button", "x466 y326 w101 h29", Tr("Aggiungi"))
-    removeDate := modal.Add("Button", "x303 y368 w264 h29", Tr("Rimuovi data selezionata"))
+    removeDate := modal.Add("Button", "x303 y401 w264 h29", Tr("Rimuovi data selezionata"))
     addDate.OnEvent("Click", (*) => SEditorAddDate(ed))
     removeDate.OnEvent("Click", (*) => SEditorRemoveDate(ed))
     modal.Add("Text", "x22 y466 w535 h34 cAAAAAA", Tr("Le date si AGGIUNGONO ai giorni settimanali. Due schedulazioni attive non possono sovrapporsi."))
@@ -1773,9 +1800,15 @@ SEditorClose(*) {
         gScheduleEditor := ""
     }
 }
+SEditorDateMode(ed) {
+    annual := ed["annual"].Value
+    if annual
+        ed["annualDate"].Value := "2000" FormatTime(ed["date"].Value, "MMdd")
+    ed["date"].Visible := !annual
+    ed["annualDate"].Visible := annual
+}
 SEditorAddDate(ed) {
-    raw := ed["date"].Value
-    date := SubStr(raw, 1, 4) "-" SubStr(raw, 5, 2) "-" SubStr(raw, 7, 2)
+    date := ed["annual"].Value ? FormatTime(ed["annualDate"].Value, "MM-dd") : FormatTime(ed["date"].Value, "yyyy-MM-dd")
     for oldDate in ed["dates"]
         if oldDate = date
             return
@@ -1791,7 +1824,15 @@ SEditorRemoveDate(ed) {
 }
 SEditorRefreshDates(ed) {
     ed["dateList"].Delete()
-    ed["dateList"].Add(ed["dates"])
+    labels := []
+    for date in ed["dates"] {
+        parts := StrSplit(date, "-")
+        if parts.Length = 2
+            labels.Push(parts[2] "/" parts[1] " (" Tr("Ogni anno") ")")
+        else
+            labels.Push(date)
+    }
+    ed["dateList"].Add(labels)
 }
 SEditorSave(ed) {
     global gScheduleFile
@@ -1845,6 +1886,23 @@ Tr(key) {
 }
 InitTranslations() {
     translations := Map()
+    translations["Aggiornamenti"] := ["Aggiornamenti", "Updates", "Mises à jour", "Actualizaciones"]
+    translations["Cerca aggiornamenti all’avvio e ogni 24 ore"] := ["Cerca aggiornamenti all’avvio e ogni 24 ore", "Check at startup and every 24 hours", "Rechercher au démarrage puis toutes les 24 heures", "Buscar al iniciar y cada 24 horas"]
+    translations["Cerca ora"] := ["Cerca ora", "Check now", "Rechercher maintenant", "Buscar ahora"]
+    translations["Apri release su GitHub"] := ["Apri release su GitHub", "Open release on GitHub", "Ouvrir la version sur GitHub", "Abrir la versión en GitHub"]
+    translations["Versione installata"] := ["Versione installata", "Installed version", "Version installée", "Versión instalada"]
+    translations["Ultima verifica"] := ["Ultima verifica", "Last check", "Dernière vérification", "Última comprobación"]
+    translations["Ricerca in corso..."] := ["Ricerca in corso...", "Checking...", "Recherche en cours...", "Buscando..."]
+    translations["Verifica annullata."] := ["Verifica annullata.", "Check cancelled.", "Vérification annulée.", "Comprobación cancelada."]
+    translations["Nessuna verifica eseguita."] := ["Nessuna verifica eseguita.", "No checks yet.", "Aucune vérification effectuée.", "Aún no se ha comprobado."]
+    translations["Aggiornamento disponibile"] := ["Aggiornamento disponibile", "Update available", "Mise à jour disponible", "Actualización disponible"]
+    translations["La versione installata è più recente"] := ["La versione installata è più recente", "Installed version is newer", "La version installée est plus récente", "La versión instalada es más reciente"]
+    translations["La versione installata è aggiornata"] := ["La versione installata è aggiornata", "Installed version is up to date", "La version installée est à jour", "La versión instalada está al día"]
+    translations["Release pubblica non trovata."] := ["Release pubblica non trovata.", "Public release not found.", "Version publique introuvable.", "No se encontró una versión pública."]
+    translations["Release non riconosciuta."] := ["Release non riconosciuta.", "Unrecognized release.", "Version non reconnue.", "Versión no reconocida."]
+    translations["Verifica non riuscita. Riprova più tardi."] := ["Verifica non riuscita. Riprova più tardi.", "Check failed. Try again later.", "Échec de la vérification. Réessayez plus tard.", "No se pudo comprobar. Inténtalo más tarde."]
+    translations["Impossibile salvare la preferenza."] := ["Impossibile salvare la preferenza.", "Could not save this preference.", "Impossible d’enregistrer ce réglage.", "No se pudo guardar la preferencia."]
+    translations["Impossibile aprire il browser."] := ["Impossibile aprire il browser.", "Could not open the browser.", "Impossible d’ouvrir le navigateur.", "No se pudo abrir el navegador."]
     translations["PROSSIMA ESECUZIONE"] := ["PROSSIMA ESECUZIONE", "NEXT RUN", "PROCHAINE EXÉCUTION", "PRÓXIMA EJECUCIÓN"]
     translations["STATO DELLA PROGRAMMAZIONE"] := ["STATO DELLA PROGRAMMAZIONE", "SCHEDULE STATUS", "ÉTAT DES PLANIFICATIONS", "ESTADO DE LA PROGRAMACIÓN"]
     translations["Diagnosi"] := ["Diagnosi", "Diagnostics", "Diagnostic", "Diagnóstico"]
@@ -1889,6 +1947,7 @@ InitTranslations() {
     translations["Giorni"] := ["Giorni", "Days", "Jours", "Días"]
     translations["Inizio"] := ["Inizio", "Start", "Début", "Inicio"]
     translations["Fine"] := ["Fine", "End", "Fin", "Fin"]
+    translations["Ogni anno"] := ["Ogni anno", "Every year", "Chaque année", "Cada año"]
     translations["Date extra"] := ["Date extra", "Extra dates", "Dates supplémentaires", "Fechas extra"]
     translations["Tipo"] := ["Tipo", "Action", "Action", "Acción"]
     translations["Pulsante"] := ["Pulsante", "Button", "Bouton", "Botón"]
@@ -1996,6 +2055,8 @@ SetTabCaption(tabCtrl, index, label) {
 ApplyUITranslations() {
     global gControls, gTabs, gPaused
     captions := Map(
+        "updateAuto", "Cerca aggiornamenti all’avvio e ogni 24 ore",
+        "updateCheck", "Cerca ora", "updateOpen", "Apri release su GitHub",
         "brandSub", "Created by @Alessio278",
         "heroLabel", "PROSSIMA ESECUZIONE",
         "overviewHead", "STATO DELLA PROGRAMMAZIONE",
@@ -2022,7 +2083,8 @@ ApplyUITranslations() {
         }
     }
     gControls["pauseButton"].Text := Tr(gPaused ? "Riprendi automazione" : "Sospendi automazione")
-    for i, title in ["Panoramica", "Schedulazioni", "Sequenze", "Pulsanti"]
+    RenderUpdateStatus()
+    for i, title in ["Panoramica", "Schedulazioni", "Sequenze", "Pulsanti", "Aggiornamenti"]
         SetTabCaption(gTabs, i, Tr(title))
     schedCols := ["Stato", "Nome", "Giorni", "Inizio", "Fine", "Date extra"]
     for i, title in schedCols

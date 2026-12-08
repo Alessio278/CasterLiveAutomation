@@ -19,6 +19,18 @@ try {
     jobs := SReadAll(path)
     if jobs.Length != 1 || jobs[1]["Name"] != sample["Name"]
         throw Error("La schedulazione esistente e' stata alterata")
+    ; Read an unchanged 1.0 calendar, then round-trip mixed date types.
+    IniWrite("2027-12-25", path, "Job_1", "Dates")
+    jobs := SReadAll(path)
+    SValidateAll(jobs)
+    if jobs[1]["Dates"] != "2027-12-25"
+        throw Error("Legacy date changed on read")
+    jobs[1]["Dates"] .= "|12-25|02-29"
+    SWriteAll(path, jobs)
+    if SReadAll(path)[1]["Dates"] != "2027-12-25|12-25|02-29"
+        throw Error("Mixed date rules lost after save")
+    if SReadAll(path ".bak")[1]["Dates"] != "2027-12-25"
+        throw Error("Previous calendar missing from backup")
     FileAppend("PASS first run schedule logic`n", "*")
 } catch Error as e {
     FileAppend("FAIL: " e.Message " (line " e.Line ")`n", "**")

@@ -1,4 +1,4 @@
-﻿; CasterLiveAutomation 1.0 - shared calendar validation for GUI and Worker.
+﻿; CasterLiveAutomation 1.1 - shared calendar validation for GUI and Worker.
 ; Le date speciali sono DATE DI AVVIO. La chiusura puo' essere il giorno dopo.
 
 
@@ -135,7 +135,7 @@ SValidJob(job) {
     for d in StrSplit(job["Dates"], "|") {
         if d = ""
             continue
-        if !SValidDate(d)
+        if !SValidDate(StrLen(d) = 5 ? "2000-" d : d)
             throw Error("Data eccezionale non valida: " d)
         if unique.Has(d)
             throw Error("Data ripetuta: " d)
@@ -153,6 +153,7 @@ SAllowed(job, dayStamp) {
     english := ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
     return InStr("," job["Days"] ",", "," english[dayIndex] ",") > 0
         || InStr("|" job["Dates"] "|", "|" date "|") > 0
+        || InStr("|" job["Dates"] "|", "|" SubStr(date, 6) "|") > 0
 }
 SOccurrence(job, dayStamp) {
     st := SubStr(dayStamp, 1, 8) StrReplace(job["StartTime"], ":", "") "00"
@@ -163,58 +164,91 @@ SOccurrence(job, dayStamp) {
     return Map("Id", job["Id"], "Name", job["Name"], "Start", st,
         "End", en, "Token", job["Id"] "_" FormatTime(st, "yyyyMMddHHmm"))
 }
+SOccurrencesOnDay(jobs, day) {
+    events := []
+    for job in jobs
+        if job["Enabled"] = "1" && SAllowed(job, day)
+            events.Push(SOccurrence(job, day))
+    return events
+}
 SValidateAll(jobs) {
     if jobs.Length > 40
         throw Error("Massimo 40 schedulazioni")
     ids := Map()
+    enabledCount := 0
     for job in jobs {
         SValidJob(job)
         if ids.Has(job["Id"])
             throw Error("ID duplicato: " job["Id"])
         ids[job["Id"]] := true
+        if job["Enabled"] = "1"
+            enabledCount++
     }
-    ; Dimostrazione di conflitti settimanali in una finestra di 16 giorni.
-    ; Per ogni data eccezionale controlla anche i due giorni adiacenti.
+    ; All triggers on the same row form one start per day, shorter than 24h.
+    if enabledCount < 2
+        return
+    ; Validate actual occurrences. Today's and yesterday's starts suffice for
+    ; intervals shorter than 24h. A date and the next day cover both directions.
     dates := Map()
     monday := "20260105000000"
-    Loop 16 {
-        day := DateAdd(monday, A_Index - 1, "Days")
-        dates[FormatTime(day, "yyyyMMdd")] := true
-    }
+    Loop 8
+        dates[DateAdd(monday, A_Index - 1, "Days")] := true
+    hasWeekdays := false
+    for job in jobs
+        if job["Enabled"] = "1" && job["Days"] != ""
+            hasWeekdays := true
     for job in jobs {
         if job["Enabled"] != "1"
             continue
+        needWeekdayWitnesses := hasWeekdays
         for date in StrSplit(job["Dates"], "|") {
             if date = ""
                 continue
-            stamp := StrReplace(date, "-", "") "000000"
-            Loop 5 {
-                probe := DateAdd(stamp, A_Index - 3, "Days")
-                dates[FormatTime(probe, "yyyyMMdd")] := true
+            if StrLen(date) = 10 {
+                SAddProbe(dates, StrReplace(date, "-", "") "000000")
+                continue
             }
+            ; Two adjacent annual dates can meet in a leap or a common year.
+            ; One annual rule per job also represents every weekday phase:
+            ; start/end times are identical for all rules in the same job.
+            SAnnualProbes(dates, date, needWeekdayWitnesses)
+            needWeekdayWitnesses := false
         }
     }
     ; Tutti gli intervalli durano meno di 24 ore: basta confrontare
     ; quelli iniziati nello stesso giorno e nel giorno precedente.
     ; Il controllo resta valido per ricorrenze settimanali e date future.
-    for dateKey in dates {
-        day := dateKey "000000"
+    for day in dates {
         yesterday := DateAdd(day, -1, "Days")
-        current := [], previous := []
-        for job in jobs {
-            if job["Enabled"] != "1"
-                continue
-            if SAllowed(job, day)
-                current.Push(SOccurrence(job, day))
-            if SAllowed(job, yesterday)
-                previous.Push(SOccurrence(job, yesterday))
-        }
+        current := SOccurrencesOnDay(jobs, day)
+        previous := SOccurrencesOnDay(jobs, yesterday)
         for i, first in current {
             for second in previous
                 SAssertNoOverlap(first, second)
             Loop current.Length - i
                 SAssertNoOverlap(first, current[i + A_Index])
         }
+    }
+}
+SAddProbe(dates, stamp) {
+    dates[stamp] := true
+    dates[DateAdd(stamp, 1, "Days")] := true
+}
+SAnnualProbes(dates, monthDay, coverWeekdays) {
+    ; 2000-2027 is a complete 28-year weekday cycle with no skipped leap
+    ; year. Even Feb 29 visits every weekday. Only real occurrences are used.
+    seenDays := Map()
+    Loop (coverWeekdays ? 28 : 2) {
+        year := 1999 + A_Index
+        if monthDay = "02-29" && Mod(year, 4)
+            continue
+        stamp := year StrReplace(monthDay, "-", "") "000000"
+        weekday := FormatTime(stamp, "WDay")
+        if year <= 2001 || !seenDays.Has(weekday)
+            SAddProbe(dates, stamp)
+        seenDays[weekday] := true
+        if year >= 2001 && seenDays.Count = 7
+            break
     }
 }
 SAssertNoOverlap(first, second) {
@@ -233,10 +267,7 @@ SNextEvent(jobs, now := "", horizonDays := 400) {
     description := "Nessun evento nei prossimi " horizonDays " giorni"
     Loop horizonDays + 2 {
         day := DateAdd(base, A_Index - 2, "Days")
-        for job in jobs {
-            if job["Enabled"] != "1" || !SAllowed(job, day)
-                continue
-            event := SOccurrence(job, day)
+        for event in SOccurrencesOnDay(jobs, day) {
             for flow in ["Start", "End"] {
                 stamp := event[flow]
                 if stamp < now

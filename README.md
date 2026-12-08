@@ -4,15 +4,15 @@
 
 **Open-source Windows scheduling and GUI automation for CasterLive DJ.**
 
-**Version 1.0 - Stable release** · **Created by @Alessio278** · [MIT source license](LICENSE)
+**Version 1.1** · **Created by @Alessio278** · [MIT source license](LICENSE)
 
 [Italiano](docs/README.it.md) | [Español](docs/README.es.md) | [Français](docs/README.fr.md) | [Installation](docs/INSTALLATION.md) | [Testing](docs/TEST.md) | [Known limitations](docs/KNOWN_LIMITATIONS.md)
 
-**Stable release:** CasterLiveAutomation **1.0 is the first definitive, stable version** of the application. Further updates may be released if needed. The Windows build is checked automatically before publication; as with any GUI-based broadcast automation, configure and test START/CLOSE under supervision before unattended use. A green status indicator does not prove that audio is streaming.
+The Windows build is checked automatically before publication; as with any GUI-based broadcast automation, configure and test START/CLOSE under supervision before unattended use. A green status indicator does not prove that audio is streaming.
 
 ## Features
 
-- Multiple **non-overlapping schedules**, each with recurring weekdays, extra one-off start dates, start time and close time. Intervals can cross midnight.
+- Multiple **non-overlapping schedules**, each with recurring weekdays, one-off and annual extra start dates, start time and close time. Intervals can cross midnight.
 - A shared application (CasterLive DJ), with configurable **OPEN, CLICK, WAIT, CLOSE** sequences.
 - Button editor with 13 optional default labels; coordinates only required for buttons actually used by a sequence.
 - Defensively recover hidden/minimized Windows; re-evaluate button positions after movement, require matching client dimensions, and refuse unsafe clicks.
@@ -25,10 +25,20 @@
 
 All schedules currently share the same target program and action sequences. The user must be signed in to Windows with the desktop **unlocked**; this is GUI automation, not a broadcasting API or a service.
 
+## Annual extra dates
+
+In the schedule editor, select **Every year**, pick the day and month, and click **Add**. For a one-off date, leave **Every year** unchecked and pick a full date. You can mix both types with weekdays, or use extra dates alone. A new schedule starts with no selected dates.
+
+For example, select **Saturday** and add **25/12 (Every year)**. Christmas starts the schedule even on a weekday. When Christmas falls on Saturday, the Worker runs one START and one scheduled CLOSE. February 29 runs only in leap years. Use a one-off date for holidays whose day and month change each year.
+
+## Updates
+
+The **Updates** tab checks the [GitHub releases page](https://github.com/Alessio278/CasterLiveAutomation/releases) at startup and every 24 hours while the GUI is running, including in the tray. You can turn automatic checks off or select **Check now**. A newer stable tag triggers a Windows notification. Open the release page to review and download the update yourself. Checks run in the GUI only, independently of the scheduler.
+
 ## Running from source
 
 1. Install [AutoHotkey v2](https://www.autohotkey.com/) and CasterLive DJ separately.
-2. Put `CasterLiveAutomation.ahk`, `CasterLiveAutomation_Worker.ahk` and `CasterLiveAutomation_ScheduleLib.ahk` together in a writable folder.
+2. Put `CasterLiveAutomation.ahk`, `CasterLiveAutomation_Worker.ahk`, `CasterLiveAutomation_ScheduleLib.ahk` and `CasterLiveAutomation_Updates.ahk` together in a writable folder.
 3. Double-click `CasterLiveAutomation.ahk`. The initial state is **PAUSED** and there are **no schedules**.
 4. Select the CasterLive DJ executable, create a schedule, calibrate the required buttons, review the sequences, and explicitly choose **Resume automation**.
 5. Complete a supervised START/CLOSE test with no live broadcast running.
@@ -59,6 +69,7 @@ The Windows build embeds the same `.ico` into both binaries. Keep `assets/brandi
 CasterLiveAutomation.ahk              # GUI, schedule editor, diagnostics
 CasterLiveAutomation_Worker.ahk       # independent scheduler and safe clicks
 CasterLiveAutomation_ScheduleLib.ahk  # calendar and migration utilities
+CasterLiveAutomation_Updates.ahk      # GUI-only GitHub release checks
 assets/branding/                      # logo PNG + Windows ICO resources
 scripts/Build-Windows.ps1             # Windows build and packaging
 tests/                               # source checks and AHK calendar tests
@@ -74,7 +85,7 @@ Private collaboration notes (`AI_PROJECT_INSTRUCTIONS.md`, `PROJECT_STATE.md`, `
 - **Source review/static tests:** applicable automated checks can run without Windows.
 - **Windows calendar tests:** must be run on Windows with AutoHotkey v2.
 - **Windows UI and broadcasting test:** requires manual real-window validation.
-- **GitHub release:** 1.0 is the **stable** release. GitHub Actions automatically publishes a stable Windows release for a new `VERSION` on the default branch (or a matching pushed tag) after its checks pass. Existing tags/releases are not overwritten. Later versions (`1.1`, `2.0`, etc.) may follow if needed.
+- **GitHub release:** GitHub Actions automatically publishes a stable Windows release for a new `VERSION` on the default branch (or a matching pushed tag) after its checks pass. Existing tags/releases are not overwritten.
 
 See [changelog](CHANGELOG.md), [contributing](CONTRIBUTING.md) and [security](SECURITY.md).
 

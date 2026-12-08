@@ -7,7 +7,7 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $ahk = Join-Path $env:ProgramFiles 'AutoHotkey\v2\AutoHotkey64.exe'
 if (-not (Test-Path -LiteralPath $ahk)) { throw "AutoHotkey v2 x64 not installed: $ahk" }
 
-foreach ($relative in @('tests/schedule_cases.ahk', 'tests/first_run_schedule_cases.ahk')) {
+foreach ($relative in @('tests/schedule_cases.ahk', 'tests/first_run_schedule_cases.ahk', 'tests/update_cases.ahk')) {
     $script = Join-Path $repo $relative
     Write-Host "Running $relative"
     $code = Invoke-CasterNativeProcess -FilePath $ahk -Arguments @('/ErrorStdOut', $script) -WorkingDirectory $repo -TimeoutSeconds 90
@@ -15,4 +15,4 @@ foreach ($relative in @('tests/schedule_cases.ahk', 'tests/first_run_schedule_ca
         throw "AutoHotkey test failed: $relative (process exit code: $code)"
     }
 }
-Write-Host 'PASS Windows AutoHotkey calendar tests. GUI/Caster integration NOT tested.'
+Write-Host 'PASS Windows AutoHotkey calendar and update checks. GUI/Caster integration NOT tested.'

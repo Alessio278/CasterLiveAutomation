@@ -1,4 +1,12 @@
-# Migration to CasterLiveAutomation 1.0
+# Migration to CasterLiveAutomation 1.1
+
+## From 1.0 to 1.1
+
+Pause at the end of a session, exit the GUI and Worker, and back up the installation folder with its INI files. Install the matching 1.1 sources or both 1.1 binaries. If you use the compiled GUI, update the startup shortcut to the new executable.
+
+Existing weekdays and one-off dates load directly. Adding an annual rule saves a month/day token in the same `Dates` field. For example, `2027-12-25|12-25` keeps the one-off and the annual rule. The 1.0 validator rejects yearless tokens. To roll back, stop both 1.1 processes, restore the 1.0 program and the calendar from your pre-upgrade backup, then verify the startup shortcut before resuming.
+
+## Historical upgrade to 1.0
 
 The public version moves from the previous `0.5` pre-release to `1.0` and follows a two-component versioning scheme.
 

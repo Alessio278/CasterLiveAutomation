@@ -1,4 +1,4 @@
-"""Static behavioral contracts for the V1.0 source. Does NOT run Windows GUI."""
+"""Static behavioral contracts for the current source. Does NOT run Windows GUI."""
 from pathlib import Path
 import re
 r = Path(__file__).resolve().parents[1]

@@ -1,9 +1,9 @@
-# Installation - CasterLiveAutomation 1.0
+# Installation - CasterLiveAutomation 1.1
 
 ## Source distribution (supported workflow for validation)
 
 1. Install [AutoHotkey v2](https://www.autohotkey.com/) and CasterLive DJ independently.
-2. Extract `CasterLiveAutomation.ahk`, `CasterLiveAutomation_Worker.ahk` and `CasterLiveAutomation_ScheduleLib.ahk` to the same **writable** folder (e.g. under Documents).
+2. Extract `CasterLiveAutomation.ahk`, `CasterLiveAutomation_Worker.ahk`, `CasterLiveAutomation_ScheduleLib.ahk` and `CasterLiveAutomation_Updates.ahk` to the same **writable** folder (e.g. under Documents).
 3. Double-click `CasterLiveAutomation.ahk`. No BAT, PowerShell launcher or admin rights should be required for ordinary execution.
 4. On a clean first run the application is PAUSED and has zero schedules. Select the target executable, add a schedule and calibrate buttons used by the sequences.
 5. Inspect default START `OPEN -> LOGIN -> STOP x3 -> SEND` and CLOSE `SEND -> NEXT -> CLOSE`. Do not repeatedly press SEND in manual tests.
@@ -14,7 +14,7 @@ The GUI can create a Windows Startup shortcut; verify its target if the main fil
 
 ## Binary distribution
 
-Run `scripts/Build-Windows.ps1` **on Windows** with AutoHotkey v2 and Ahk2Exe installed. It is designed to produce a ZIP with `CasterLiveAutomation-1.0.exe` and `CasterLiveAutomation-Worker.exe`; both EXEs are required in the same writable folder. The current deliverable does **not** include a tested binary. See [Windows build](WINDOWS_BUILD.md).
+Run `scripts/Build-Windows.ps1` **on Windows** with AutoHotkey v2 and Ahk2Exe installed. It is designed to produce a ZIP with `CasterLiveAutomation-1.1.exe` and `CasterLiveAutomation-Worker.exe`; both EXEs are required in the same writable folder. The current deliverable does **not** include a tested binary. See [Windows build](WINDOWS_BUILD.md).
 
 ## Existing installations
 
