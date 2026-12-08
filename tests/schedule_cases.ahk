@@ -1,8 +1,11 @@
 ﻿#Requires AutoHotkey v2.0
+#Warn VarUnset, StdOut
+#Warn Unreachable, StdOut
 #Include ..\CasterLiveAutomation_ScheduleLib.ahk
 
 ; Test senza accesso a CasterLive DJ: eseguibile con AutoHotkey v2 su Windows.
 try {
+    FileAppend("Checking weekly rules and overnight conflicts`n", "*")
     friday := Map("Id", "1", "Name", "Venerdi notte", "Enabled", "1", "StartTime", "23:00",
         "EndTime", "02:00", "Days", "Friday", "Dates", "")
     saturday := Map("Id", "2", "Name", "Sabato notte", "Enabled", "1", "StartTime", "23:00",
@@ -52,8 +55,13 @@ try {
     holiday["Days"] := ""
     Assert(SAllowed(holiday, "20281225000000"), "annual date repeats on Monday")
     Assert(!SAllowed(holiday, "20281224000000"), "annual date has no adjacent start")
-    Assert(InStr(SNextEvent([holiday], "20281224230000", 2), "25/12/2028 23:00"), "annual preview")
+    FileAppend("Checking annual START and overnight CLOSE previews`n", "*")
+    Assert(SNextEvent([holiday], "20281224230000", 2) = "AVVIO · Sabato notte · 25/12/2028 23:00",
+        "annual preview uses the occurrence name")
+    Assert(SNextEvent([holiday], "20281226010000", 2) = "CHIUSURA · Sabato notte · 26/12/2028 02:00",
+        "overnight preview uses yesterday's occurrence name")
 
+    FileAppend("Checking annual conflicts and leap dates`n", "*")
     special["Dates"] := "12-31"
     conflictSpecial["Dates"] := "01-01"
     AssertConflicts([special, conflictSpecial], "annual cross-year overnight")

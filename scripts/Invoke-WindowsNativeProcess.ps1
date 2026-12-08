@@ -33,17 +33,27 @@ function Invoke-CasterNativeProcess {
         # lot to stderr while stdout is being consumed (or vice versa).
         $outTask = $process.StandardOutput.ReadToEndAsync()
         $errTask = $process.StandardError.ReadToEndAsync()
-        if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
-            try { $process.Kill($true) } catch { }
-            $process.WaitForExit()
-            throw "Process timed out after $TimeoutSeconds seconds: $FilePath"
+        $timedOut = -not $process.WaitForExit($TimeoutSeconds * 1000)
+        if ($timedOut) {
+            try { $process.Kill($true) }
+            catch { Write-Warning "Could not terminate process tree: $_" }
+            [void]$process.WaitForExit(5000)
         }
-        $process.WaitForExit()
-        $stdout = $outTask.GetAwaiter().GetResult()
-        $stderr = $errTask.GetAwaiter().GetResult()
-        if ($stdout) { Write-Host $stdout.TrimEnd() }
-        if ($stderr) { Write-Host $stderr.TrimEnd() }
-
+        # A terminated process normally closes both pipes immediately. Bound
+        # the drain in case a descendant inherited an open pipe.
+        $reads = [System.Threading.Tasks.Task[]]@($outTask, $errTask)
+        if (-not [System.Threading.Tasks.Task]::WaitAll($reads, 5000)) {
+            Write-Warning "Timed out draining child output: $FilePath"
+        }
+        foreach ($read in $reads) {
+            if ($read.IsCompletedSuccessfully) {
+                $outputText = $read.GetAwaiter().GetResult()
+                if ($outputText) { Write-Host $outputText.TrimEnd() }
+            }
+        }
+        if ($timedOut) {
+            throw "Process timed out after $TimeoutSeconds seconds: $FilePath $($Arguments -join ' ')"
+        }
         return [int]$process.ExitCode
     } finally {
         $process.Dispose()

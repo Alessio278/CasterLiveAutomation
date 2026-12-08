@@ -274,7 +274,7 @@ SNextEvent(jobs, now := "", horizonDays := 400) {
                     continue
                 if nearest = "" || stamp < nearest {
                     nearest := stamp
-                    description := (flow = "Start" ? "AVVIO" : "CHIUSURA") " · " job["Name"] " · " FormatTime(stamp, "dd/MM/yyyy HH:mm")
+                    description := (flow = "Start" ? "AVVIO" : "CHIUSURA") " · " event["Name"] " · " FormatTime(stamp, "dd/MM/yyyy HH:mm")
                 }
             }
         }

@@ -1,5 +1,10 @@
 ﻿#Requires AutoHotkey v2.0
+#Warn VarUnset, StdOut
+#Warn Unreachable, StdOut
 #Include ..\CasterLiveAutomation_Updates.ahk
+
+; The included GUI functions reference these globals; the pure parser never uses them.
+gControls := Map(), gCfg := "", gUpdate := {}
 
 ; Exercise exactly the result parser used by the GUI. No network or GUI access.
 try {

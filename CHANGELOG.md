@@ -4,6 +4,7 @@ Significant project changes. Public versions use two components (`1.0`, `1.1`, `
 
 ## [1.1] - Prepared 2026-12-08
 
+- Fix the next-event preview to read the schedule name from its occurrence. Route AutoHotkey test warnings to the CI log and retain captured output on timeout.
 - Add the Updates tab in all four languages. Check the project’s public GitHub releases at startup and every 24 hours, with manual checks, an opt-out and a notification for a newer version.
 - Add annual extra start dates with the **Every year** option. Combine them with one-off dates and weekdays in the same schedule. New schedules start with no implicit date.
 - Run a single START/CLOSE session when several rules match one schedule on the same day. February 29 runs only in leap years.

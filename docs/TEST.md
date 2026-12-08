@@ -33,6 +33,10 @@
 - [ ] Startup shortcut is updated to the V1.1 source entry point or the compiled GUI EXE.
 - [ ] Both GUI and Worker stop correctly; no duplicate old process exists.
 
+### Diagnosing a CI timeout
+
+The Windows runner allows 90 seconds per AHK test. Test entry points send load-time warnings to stdout and syntax errors to stderr. On timeout, the wrapper stops the child and prints captured output before reporting the test path. Check the last phase and any warning or failure above the timeout. The calendar suite checks both the name and timestamp for annual START and overnight CLOSE previews.
+
 ## GitHub updates
 
 - [ ] Run `tests/update_cases.ahk` with AutoHotkey v2. It exercises newer/equal/older versions, nonstandard URLs, absent releases and HTTP errors offline.

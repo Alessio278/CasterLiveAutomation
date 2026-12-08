@@ -10,7 +10,7 @@ if (-not (Test-Path -LiteralPath $ahk)) { throw "AutoHotkey v2 x64 not installed
 foreach ($relative in @('tests/schedule_cases.ahk', 'tests/first_run_schedule_cases.ahk', 'tests/update_cases.ahk')) {
     $script = Join-Path $repo $relative
     Write-Host "Running $relative"
-    $code = Invoke-CasterNativeProcess -FilePath $ahk -Arguments @('/ErrorStdOut', $script) -WorkingDirectory $repo -TimeoutSeconds 90
+    $code = Invoke-CasterNativeProcess -FilePath $ahk -Arguments @('/ErrorStdOut=UTF-8', $script) -WorkingDirectory $repo -TimeoutSeconds 90
     if ($code -ne 0) {
         throw "AutoHotkey test failed: $relative (process exit code: $code)"
     }

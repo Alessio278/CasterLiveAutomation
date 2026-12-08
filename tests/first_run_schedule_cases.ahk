@@ -1,4 +1,6 @@
 ﻿#Requires AutoHotkey v2.0
+#Warn VarUnset, StdOut
+#Warn Unreachable, StdOut
 #Include ..\CasterLiveAutomation_ScheduleLib.ahk
 
 ; Test senza aprire CasterLive DJ e senza toccare configurazioni reali.

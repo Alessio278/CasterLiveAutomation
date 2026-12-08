@@ -6,7 +6,11 @@ version = (r/'VERSION').read_text().strip()
 main = (r/'CasterLiveAutomation.ahk').read_text(encoding='utf-8-sig')
 w = (r/'CasterLiveAutomation_Worker.ahk').read_text(encoding='utf-8-sig')
 lib = (r/'CasterLiveAutomation_ScheduleLib.ahk').read_text(encoding='utf-8-sig')
+# Keep the preview tied to the occurrence returned by the shared iterator.
+preview = lib.split('SNextEvent(jobs,', 1)[1]
+iterator = re.search(r'for (\w+) in SOccurrencesOnDay\(jobs, day\)', preview)
 checks = {
+  'next event uses occurrence name': bool(iterator and f'{iterator[1]}["Name"]' in preview and 'job["Name"]' not in preview),
   'version': re.fullmatch(r'\d+\.\d+', version) is not None,
   'author credit': 'Created by @Alessio278' in main,
   'four languages': all(x in main for x in ['"Italiano"','"English"','"Español"','"Français"']),
