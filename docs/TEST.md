@@ -1,4 +1,4 @@
-# V1.1 acceptance checklist - Windows
+# V1.2 acceptance checklist - Windows
 
 **Status:** PREPARED, NOT COMPLETED on Windows in this session. Never run these tests on a live broadcast.
 
@@ -30,7 +30,7 @@
 - [ ] A Caster window with invalid 0x0 client geometry produces an error **without desktop clicks**.
 - [ ] A resized window or wrong HWND fails closed rather than clicking in the wrong application.
 - [ ] Session state is kept across Worker restart; a close/error never causes blind SEND retries.
-- [ ] Startup shortcut is updated to the V1.1 source entry point or the compiled GUI EXE.
+- [ ] Startup shortcut is updated to the V1.2 source entry point or the compiled GUI EXE.
 - [ ] Both GUI and Worker stop correctly; no duplicate old process exists.
 
 ### Diagnosing a CI timeout
@@ -43,6 +43,15 @@ The Windows runner allows 90 seconds per AHK test. Test entry points send load-t
 - [ ] On Windows, check the installed version and manual result in each UI language. Follow the button to the correct repository or version.
 - [ ] Start with automatic checks enabled, including tray startup. Verify the panel remains responsive offline. Disable automatic checks, restart, and verify only a manual check makes a request.
 - [ ] With a newer stable release, verify one notification for its tag and that the GUI leaves the running Worker and active schedule alone.
+
+## Session independence and early actions (1.2)
+
+- [ ] Run `tests/session_cases.ahk` via the Windows runner: verify prior close_error, midnight recovery, expiry, attempt ledger, early START/end, exact process identity and termination of a dedicated test child only.
+- [ ] On a non-broadcast test installation, reproduce a normal-close timeout (e.g. a Caster confirmation dialog); confirm no second SEND and logs identify residual windows. Create a later eligible schedule; confirm normal close retry, forced termination only if required, then one new START. No other process is terminated.
+- [ ] Repeat with previous process manually closed: new START needs no forced termination. Repeat with an external/untracked Caster instance: safety blocks termination/clicks and logs why.
+- [ ] Verify contiguous sessions and 23:59 -> 00:00 recovery; test default 15-minute window, changed setting and expiration after end.
+- [ ] Anticipate START with Caster closed, confirm displayed event/end, original scheduled START does not repeat; early CLOSE only for verified session and original CLOSE does not repeat. Try both while already open/closed, paused, dirty, in-flight, canceled; no unintended action.
+- [ ] Confirm latest GUI/Worker protocol and no replacement of the Worker during longer sequences. Check four languages/640x640 window.
 
 ## Distribution acceptance
 

@@ -1,4 +1,4 @@
-# Architettura di CasterLiveAutomation 1.1
+# Architettura di CasterLiveAutomation 1.2
 
 ## Componenti
 
@@ -7,6 +7,9 @@
 - `CasterLiveAutomation_Worker.ahk`: motore indipendente (timer a 5 secondi) con funzioni di esecuzione dei clic ricavate dalla V3.11 funzionante.
 
 - `CasterLiveAutomation_Updates.ahk`: incluso solo nella GUI. Una richiesta HTTPS asincrona legge la destinazione di `releases/latest`; il tag atteso ha forma `vX.Y`. Il risultato viene mostrato nella scheda Aggiornamenti.
+
+- `CasterLiveAutomation_SessionLib.ahk`: selezione del prossimo START, finestra di recupero e registro persistente dei token già tentati.
+- `CasterLiveAutomation_ProcessLib.ahk`: acquisizione e verifica dell'identità del processo, attesa dell'uscita reale.
 
 ## Schema
 
@@ -20,12 +23,14 @@ La libreria riconosce un intervallo `23:00-02:00` come fine nel giorno successiv
 
 `CasterLiveAutomation_Runtime.ini` conserva lo stato `idle → starting → running → closing → complete`, il token dell'evento e la fine pianificata. `starting`/`closing` diventano errori incerti se una sequenza non si completa. Il tentativo viene registrato **prima** dei clic. Lo stato `running` persiste tra riavvii del Worker. Un evento già tentato non viene ritentato automaticamente.
 
-Durante `running`, il Worker controlla esclusivamente la fine della sessione attiva. La chiusura non può partire senza START automatico riuscito. L'operatore può ripristinare manualmente uno stato incerto solo dopo aver chiuso CasterLive DJ e verificato SEND.
+Il Worker registra i tentativi in `[Attempts]` prima dei clic, mantenendo anche il vecchio LastAttemptToken. Il recupero non consuma il token della nuova sessione. A processo assente gli stati incompleti vengono riconciliati. Quando un nuovo evento è dovuto, il Worker prova a chiudere normalmente il precedente processo verificato e può terminarlo come ultima risorsa; non ripete mai la sequenza SEND/NEXT precedente. Il percorso dell'eseguibile, PID e FILETIME di creazione devono corrispondere; la terminazione usa lo stesso handle verificato. CLOSE ordinario attende fino a 30 secondi l'uscita del processo. Il timer heartbeat è indipendente.
+
+I comandi anticipati sono richieste a scadenza con token e fine prevista in `[Manual]` del file di configurazione. Il Worker li consuma, riconvalida calendario/stato e usa le sequenze standard. I pulsanti non fanno clic direttamente.
 
 ## Limiti
 
 - Il programma richiede desktop Windows interattivo sbloccato e non può verificare lo stato reale della trasmissione.
-- Finestra di tolleranza START: 180 secondi; CLOSE: 900 secondi.
+- Finestra di recupero START: 15 minuti predefiniti, configurabile da 1 a 120; nessun avvio a intervallo terminato. CLOSE ordinario entro 15 minuti di ritardo, una sola volta per token; oltre tale limite, recupero del processo senza clic al prossimo avvio.
 - La compatibilità con fusi orari diversi, cambi ora legale e sospensione prolungata di Windows deve essere verificata in collaudo; il scheduler usa l'orologio locale Windows.
 - Il Worker 1.0 è nuovo per la scelta del momento di avvio/chiusura. Solo le routine dei clic derivano dal Worker V3.11.
 

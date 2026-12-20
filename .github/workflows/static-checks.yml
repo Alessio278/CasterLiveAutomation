@@ -28,3 +28,4 @@ jobs:
           python tests/test_repository_safety.py
           python tests/test_documentation_links.py
           python tests/test_branding_assets.py
+          python tests/test_session_recovery_static.py

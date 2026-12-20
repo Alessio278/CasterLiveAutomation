@@ -1,6 +1,8 @@
 ﻿#Requires AutoHotkey v2.0
 #SingleInstance Force
 #Include CasterLiveAutomation_ScheduleLib.ahk
+#Include CasterLiveAutomation_SessionLib.ahk
+#Include CasterLiveAutomation_ProcessLib.ahk
 #Include CasterLiveAutomation_Updates.ahk
 Persistent()
 SetTitleMatchMode(2)
@@ -8,7 +10,7 @@ CoordMode("Mouse", "Client")
 SendMode("Event")
 SetMouseDelay(100)
 
-; CasterLiveAutomation 1.1 - Windows application. Runtime protocol 1.1.
+; CasterLiveAutomation 1.2 - Windows application. Runtime protocol 1.2.
 ; Worker: client coordinates are recalculated and validated before each click.
 ; Richiede AutoHotkey v2 e una sessione Windows interattiva e sbloccata.
 
@@ -76,6 +78,7 @@ try {
     ; L'orologio è gestito dal worker separato, indipendente dal pannello.
     EnsureWorker()
     SetTimer(RefreshStatus, 15000)
+    SetTimer(RefreshManualControls, 1000)
     RefreshViews()
     RefreshStatus()
     inTray := false
@@ -87,7 +90,7 @@ try {
         gShownOnce := true
     } else
         LogLine("Avviata con Windows in area di notifica")
-    LogLine("GUI 1.1 PRONTA | " ScheduleNextSummary())
+    LogLine("GUI 1.2 PRONTA | " ScheduleNextSummary())
     SetTimer(() => StartAutomaticUpdateCheck(), -2000)
     SetTimer(StartAutomaticUpdateCheck, 86400000)
     ; Il worker controlla subito il calendario all'avvio.
@@ -281,9 +284,9 @@ WriteSteps(section, steps) {
 BuildWindow() {
     global gMain, gTabs, gControls, gCfg, gBrandIcon
 
-    ; CasterLiveAutomation 1.1: initial size 640x640, resizable.
+    ; CasterLiveAutomation 1.2: initial size 640x640, resizable.
     ; Le ListView mantengono la stessa altezza di riga; si ridimensiona solo il riquadro.
-    gMain := Gui("+Resize +MinSize640x640", "CasterLiveAutomation  |  1.1")
+    gMain := Gui("+Resize +MinSize640x640", "CasterLiveAutomation  |  1.2")
     gMain.BackColor := "151515"
     gMain.SetFont("s9 cF1F1F1", "Segoe UI")
 
@@ -293,7 +296,7 @@ BuildWindow() {
         gControls["brandIcon"] := gMain.Add("Picture", "x18 y10 w30 h30", gBrandIcon)
     gControls["title"] := gMain.Add("Text", "x57 y10 w421 h29", "CASTERLIVEAUTOMATION")
     gControls["title"].SetFont("s17 bold cF8F8F8", "Segoe UI")
-    gControls["version"] := gMain.Add("Text", "x510 y15 w106 h20 Right", "1.1")
+    gControls["version"] := gMain.Add("Text", "x510 y15 w106 h20 Right", "1.2")
     gControls["version"].SetFont("s9 bold cB5B5B5")
     gControls["brandSub"] := gMain.Add("Text", "x20 y40 w595 h19", "Created by @Alessio278")
     gControls["brandSub"].SetFont("s9 cABABAB")
@@ -322,15 +325,22 @@ BuildWindow() {
     gControls["overviewHead"] := gMain.Add("Text", "x28 y211 w568 h18", "STATO DELLA PROGRAMMAZIONE")
     gControls["overviewHead"].SetFont("s9 bold cADADAD")
     ; Riquadro a scorrimento: i messaggi lunghi non coprono più i pulsanti.
-    gControls["overview"] := gMain.Add("Edit", "x28 y231 w584 h140 ReadOnly +VScroll Background252525 cEDEDED", "")
+    gControls["overview"] := gMain.Add("Edit", "x28 y231 w584 h98 ReadOnly +VScroll Background252525 cEDEDED", "")
     gControls["overview"].SetFont("s9", "Consolas")
 
-    gControls["refreshButton"] := gMain.Add("Button", "x28 y385 w185 h32", "Diagnosi")
+    gControls["refreshButton"] := gMain.Add("Button", "x28 y343 w185 h32", "Diagnosi")
     gControls["refreshButton"].OnEvent("Click", ShowScheduleDiagnostics)
-    gControls["checkButton"] := gMain.Add("Button", "x223 y385 w185 h32", "Aggiorna stato")
+    gControls["checkButton"] := gMain.Add("Button", "x223 y343 w185 h32", "Aggiorna stato")
     gControls["checkButton"].OnEvent("Click", RefreshStatus)
-    gControls["pauseButton"] := gMain.Add("Button", "x418 y385 w194 h32", "Riprendi automazione")
+    gControls["pauseButton"] := gMain.Add("Button", "x418 y343 w194 h32", "Riprendi automazione")
     gControls["pauseButton"].OnEvent("Click", TogglePause)
+    gControls["advanceStart"] := gMain.Add("Button", "x28 y384 w185 h32 Disabled", "Anticipa avvio")
+    gControls["advanceStart"].OnEvent("Click", RequestAdvance.Bind("start"))
+    gControls["advanceClose"] := gMain.Add("Button", "x223 y384 w185 h32 Disabled", "Anticipa chiusura")
+    gControls["advanceClose"].OnEvent("Click", RequestAdvance.Bind("close"))
+    gControls["catchup"] := gMain.Add("Button", "x418 y384 w194 h32", "Recupero: 15 min")
+    gControls["catchup"].OnEvent("Click", ConfigureCatchup)
+
 
     gControls["maintenanceLabel"] := gMain.Add("Text", "x28 y429 w584 h18", "MANUTENZIONE (CON CONFERMA)")
     gControls["maintenanceLabel"].SetFont("s9 bold cADADAD")
@@ -506,19 +516,22 @@ ResizeWindow(guiObj, minMax, w, h) {
         gControls["languageLabel"].Move(w-248, 157, 72, 20)
         ; Non ridurre mai l'altezza totale della DropDownList: include il popup.
         gControls["languageSelect"].Move(w-175, 152, 147)
-        actionY := h-255
-        overviewHeight := Max(140, actionY-231-14)
+        actionY := h-297
+        overviewHeight := Max(98, actionY-231-14)
         gControls["overview"].Move(28, 231, contentW, overviewHeight)
         gap := 9
         third := Floor((contentW-2*gap)/3)
         gControls["refreshButton"].Move(28, actionY, third, 32)
         gControls["checkButton"].Move(28+third+gap, actionY, third, 32)
         gControls["pauseButton"].Move(28+2*(third+gap), actionY, contentW-2*(third+gap), 32)
-        gControls["maintenanceLabel"].Move(28, actionY+44, contentW, 18)
+        gControls["advanceStart"].Move(28, actionY+41, third, 32)
+        gControls["advanceClose"].Move(28+third+gap, actionY+41, third, 32)
+        gControls["catchup"].Move(28+2*(third+gap), actionY+41, contentW-2*(third+gap), 32)
+        gControls["maintenanceLabel"].Move(28, actionY+86, contentW, 18)
         half := Floor((contentW-12)/2)
-        gControls["resetWindows"].Move(28, actionY+65, half, 32)
-        gControls["resetButtons"].Move(40+half, actionY+65, contentW-half-12, 32)
-        gControls["overviewHelp"].Move(28, actionY+109, contentW, 52)
+        gControls["resetWindows"].Move(28, actionY+107, half, 32)
+        gControls["resetButtons"].Move(40+half, actionY+107, contentW-half-12, 32)
+        gControls["overviewHelp"].Move(28, actionY+151, contentW, 52)
 
         ; Schedulazioni: la tabella si allunga, senza modificare l'altezza delle righe.
         gControls["exeLabel"].Move(28, 157, contentW, 19)
@@ -1167,11 +1180,7 @@ TogglePause(*) {
             MsgBox("Impossibile riprendere: " e.Message "`n`nRegistra le coordinate necessarie e salva.", "Pulsanti non operativi", "Icon!")
             return
         }
-        status := IniRead(gRuntimeFile, "Session", "Status", "idle")
-        if status != "idle" && status != "complete" && status != "running" {
-            MsgBox("Stato sessione incerto: " status ". Verifica SEND e chiudi Caster prima di riprendere.", "Protezione automatica", "Icon!")
-            return
-        }
+        ; Old errors no longer prevent resuming: Worker reconciles them safely.
     }
     gPaused := !gPaused
     IniWrite(gPaused ? "1" : "0", gCfg, "V3", "Paused")
@@ -1185,14 +1194,102 @@ TogglePause(*) {
     RefreshStatus()
 }
 
+; The panel posts a single expiring request; only the Worker executes sequences.
+RefreshManualControls(*) {
+    global gCfg, gControls, gRuntimeFile, gDirty, gBusy, gPaused
+    state := IniRead(gRuntimeFile, "Session", "Status", "idle")
+    pending := SManualPending(gCfg)
+    opened := ProcessExist(IniRead(gCfg, "Config", "Process", "CasterLive DJ.exe"))
+    ready := !gPaused && !gDirty && !gBusy && WorkerHealthy()
+        && IniRead(gCfg, "State", "WorkerVersion", "") = "1.2"
+        && IniRead(gCfg, "V3", "Paused", "1") != "1"
+        && !pending && state != "starting" && state != "closing" && state != "recovering"
+    gControls["advanceStart"].Enabled := ready && !opened
+    canClose := ready && opened && state = "running"
+    if canClose {
+        handle := POpenOwned(IniRead(gRuntimeFile, "Session", "CasterOwnedIdentity", ""), IniRead(gCfg, "Config", "ExePath", ""))
+        canClose := handle != 0
+        if handle
+            DllCall("CloseHandle", "Ptr", handle)
+    }
+    gControls["advanceClose"].Enabled := canClose
+    gControls["catchup"].Text := Tr("Recupero") ": " (SCatchupSeconds(gCfg)//60) " min"
+}
+ConfigureCatchup(*) {
+    global gCfg
+    current := SCatchupSeconds(gCfg)//60
+    result := InputBox(Tr("Minuti per recuperare un avvio saltato (1-120). La sessione deve essere ancora in corso."), Tr("Recupero"), "w420 h150", current)
+    if result.Result != "OK"
+        return
+    raw := Trim(result.Value)
+    if !RegExMatch(raw, "^\d+$") || raw < 1 || raw > 120 {
+        MsgBox(Tr("Inserire un numero intero da 1 a 120."), Tr("Recupero"), "Icon!")
+        return
+    }
+    IniWrite(Integer(raw), gCfg, "V3", "CatchupMinutes")
+    LogLine("FINESTRA RECUPERO | " Integer(raw) " minuti")
+    RefreshManualControls()
+}
+RequestAdvance(flow, *) {
+    global gCfg, gRuntimeFile, gScheduleFile, gControls
+    RefreshManualControls()
+    key := flow = "start" ? "advanceStart" : "advanceClose"
+    title := Tr(flow = "start" ? "Anticipa avvio" : "Anticipa chiusura")
+    if !gControls[key].Enabled
+        return
+    try {
+        if flow = "start" {
+            jobs := SReadAll(gScheduleFile)
+            SValidateAll(jobs)
+            event := SSelectStart(jobs, A_Now, gRuntimeFile, SCatchupSeconds(gCfg), true)
+            if !event {
+                MsgBox(Tr("Nessuna sessione disponibile."), title, "Icon!")
+                return
+            }
+            token := event["Token"], finish := event["End"]
+            question := Tr("Avviare subito questa sessione?") "`n" event["Name"] "`n"
+            question .= Tr("Inizio") ": " FormatTime(event["Start"], "dd/MM/yyyy HH:mm") "`n"
+            question .= Tr("Fine") ": " FormatTime(finish, "dd/MM/yyyy HH:mm")
+        } else {
+            token := IniRead(gRuntimeFile, "Session", "Token", "")
+            finish := IniRead(gRuntimeFile, "Session", "EndStamp", "")
+            question := Tr("Terminare subito la sessione attiva? La chiusura programmata non verra ripetuta.")
+        }
+        if MsgBox(question, title, "YesNo Icon!") != "Yes"
+            return
+        RefreshManualControls()
+        if !gControls[key].Enabled
+            return
+        ; Expiration prevents an old request being replayed after a restart.
+        IniWrite(flow "|" token "|" DateAdd(A_Now, 60, "Seconds") "|" finish, gCfg, "Manual", "Request")
+        LogLine("RICHIESTA MANUALE | " flow " | " token)
+        RefreshManualControls()
+    } catch Error as e {
+        MsgBox(e.Message, title, "Icon!")
+    }
+}
+
+
 ; --------------------------- ESECUZIONE ----------------------------
 ; --------------------- CALENDARIO / DIAGNOSTICA ---------------------
 ; Giorni e date sono sempre riferiti al giorno REALE di esecuzione.
 ; Sabato selezionato + 00:01 = sabato alle 00:01. Nessun offset nascosto.
 ScheduleNextSummary() {
-    global gScheduleFile
-    try return SNextEvent(SReadAll(gScheduleFile))
-    catch Error as e
+    global gScheduleFile, gRuntimeFile, gCfg
+    try {
+        jobs := SReadAll(gScheduleFile)
+        now := A_Now
+        next := SSelectStart(jobs, now, gRuntimeFile, SCatchupSeconds(gCfg))
+        if !next
+            next := SSelectStart(jobs, now, gRuntimeFile, SCatchupSeconds(gCfg), true, true)
+        finish := IniRead(gRuntimeFile, "Session", "EndStamp", "")
+        if IniRead(gRuntimeFile, "Session", "Status", "idle") = "running"
+            && RegExMatch(finish, "^\d{14}$") && (!next || finish <= next["Start"])
+            return Tr("Chiudi") " - " FormatTime(finish, "dd/MM/yyyy HH:mm")
+        if next
+            return Tr("Avvio") " - " next["Name"] " - " FormatTime(next["Start"], "dd/MM/yyyy HH:mm")
+        return Tr("Nessuna sessione disponibile.")
+    } catch Error as e
         return "Calendario non valido: " e.Message
 }
 ShowScheduleDiagnostics(*) {
@@ -1219,22 +1316,8 @@ ShowScheduleDiagnostics(*) {
     message .= "Prossimo evento: " ScheduleNextSummary()
     LogLine("DIAGNOSI: " StrReplace(message, "`n", " | "))
     MsgBox(message, "Attività e diagnosi", "Iconi")
-    current := IniRead(gRuntimeFile, "Session", "Status", "idle")
-    if current = "start_error" || current = "close_error" || current = "starting" || current = "closing" || current = "running" {
-        proc := IniRead(gCfg, "Config", "Process", "CasterLive DJ.exe")
-        if ProcessExist(proc) {
-            MsgBox("La sessione " current " richiede attenzione. CasterLive DJ e' ancora aperto: verifica SEND e chiudi manualmente il programma prima di usare il ripristino.", "Sessione da verificare", "Icon!")
-        } else {
-            question := "Stato salvato: " current ". CasterLive DJ risulta chiuso.`n`n"
-            question .= "Solo se hai verificato che SEND e' spento, puoi reimpostare lo stato su IDLE.`n"
-            question .= "L'evento gia' tentato non verra' ripetuto. Reimpostare?"
-            if MsgBox(question, "Ripristino sessione", "YesNo Icon!") = "Yes" {
-                IniWrite("idle", gRuntimeFile, "Session", "Status")
-                LogLine("RESET STATO SESSIONE richiesto dall'utente dopo verifica manuale di SEND")
-                RefreshStatus()
-            }
-        }
-    }
+    ; Runtime is owned by Worker. Do not reset it from the GUI during recovery.
+    RefreshStatus()
 }
 
 RunTest(flow) {
@@ -1460,7 +1543,7 @@ EnsureWorker() {
     ; Evita che un vecchio ordine di arresto sopravviva al riavvio.
     IniWrite("0", gCfg, "State", "WorkerStopRequested")
     if WorkerHealthy() {
-        if IniRead(gCfg, "State", "WorkerVersion", "") != "1.1"
+        if IniRead(gCfg, "State", "WorkerVersion", "") != "1.2"
             throw Error("Un Worker incompatibile risulta attivo. Chiudi i vecchi processi AutoHotkey prima di usare CasterLiveAutomation.")
         return
     }
@@ -1536,6 +1619,7 @@ RefreshStatus(*) {
         gControls["overview"].Value := OverviewText()
         gControls["nextEvent"].Text := ScheduleNextSummary()
         gControls["startup"].Text := FileExist(gShortcut) ? "Autostart: ON" : "Autostart: OFF"
+        RefreshManualControls()
     }
 }
 OverviewText() {
@@ -1602,9 +1686,9 @@ JoinArray(arr, sep) {
 ; ------------------- SCHEDULAZIONI MULTIPLE -------------------
 ; Un solo programma e una coppia di sequenze condivise, ma piu' intervalli attivi.
 SSessionActive() {
-    global gRuntimeFile
+    global gRuntimeFile, gCfg
     state := IniRead(gRuntimeFile, "Session", "Status", "idle")
-    return state != "idle" && state != "complete"
+    return (state != "idle" && state != "complete") || SManualPending(gCfg)
 }
 SSelectedIndex() {
     global gControls
@@ -1886,6 +1970,15 @@ Tr(key) {
 }
 InitTranslations() {
     translations := Map()
+    translations["Avvio"] := ["Avvio", "Start", "Démarrage", "Inicio"]
+    translations["Anticipa avvio"] := ["Anticipa avvio", "Start early", "Démarrer en avance", "Adelantar inicio"]
+    translations["Anticipa chiusura"] := ["Anticipa chiusura", "Close early", "Fermer en avance", "Adelantar cierre"]
+    translations["Recupero"] := ["Recupero", "Catch-up", "Rattrapage", "Recuperación"]
+    translations["Minuti per recuperare un avvio saltato (1-120). La sessione deve essere ancora in corso."] := ["Minuti per recuperare un avvio saltato (1-120). La sessione deve essere ancora in corso.", "Minutes to recover a missed start (1-120). The session must not have ended.", "Minutes pour rattraper un début manqué (1-120). La session ne doit pas être terminée.", "Minutos para recuperar un inicio omitido (1-120). La sesión no debe haber terminado."]
+    translations["Inserire un numero intero da 1 a 120."] := ["Inserire un numero intero da 1 a 120.", "Enter a whole number from 1 to 120.", "Saisir un entier de 1 à 120.", "Introducir un entero de 1 a 120."]
+    translations["Nessuna sessione disponibile."] := ["Nessuna sessione disponibile.", "No session available.", "Aucune session disponible.", "Ninguna sesión disponible."]
+    translations["Avviare subito questa sessione?"] := ["Avviare subito questa sessione?", "Start this session now?", "Démarrer cette session maintenant ?", "¿Iniciar esta sesión ahora?"]
+    translations["Terminare subito la sessione attiva? La chiusura programmata non verra ripetuta."] := ["Terminare subito la sessione attiva? La chiusura programmata non verra ripetuta.", "End the active session now? The scheduled close will not repeat.", "Terminer la session active maintenant ? La fermeture prévue ne sera pas répétée.", "¿Terminar ahora la sesión activa? No se repetirá el cierre programado."]
     translations["Aggiornamenti"] := ["Aggiornamenti", "Updates", "Mises à jour", "Actualizaciones"]
     translations["Cerca aggiornamenti all’avvio e ogni 24 ore"] := ["Cerca aggiornamenti all’avvio e ogni 24 ore", "Check at startup and every 24 hours", "Rechercher au démarrage puis toutes les 24 heures", "Buscar al iniciar y cada 24 horas"]
     translations["Cerca ora"] := ["Cerca ora", "Check now", "Rechercher maintenant", "Buscar ahora"]
@@ -2062,6 +2155,7 @@ ApplyUITranslations() {
         "overviewHead", "STATO DELLA PROGRAMMAZIONE",
         "refreshButton", "Diagnosi",
         "checkButton", "Aggiorna stato",
+        "advanceStart", "Anticipa avvio", "advanceClose", "Anticipa chiusura",
         "maintenanceLabel", "MANUTENZIONE (CON CONFERMA)",
         "resetWindows", "Reset impostazioni Windows",
         "resetButtons", "Reset pulsanti e sequenze",

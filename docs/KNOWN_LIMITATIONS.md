@@ -1,9 +1,10 @@
-# Known limitations - 1.1
+# Known limitations - 1.2
 
 - Windows 10/11, interactive user session only; the machine must be awake and unlocked for GUI clicks.
+- Automatic recovery may forcibly terminate a previously owned Caster process when a new eligible session is due, with possible loss of unsaved data. An external/untracked instance, access denied, changed executable or launch through a different process cannot be forcibly recovered; close it manually. Upgrade with Caster closed.
 - Does not verify whether audio is actually broadcasting. SEND is a toggle and must not be retried blindly.
 - A wrong/changed CasterLive DJ UI, DPI setting, resized client area, overlay or permission mismatch can prevent safe clicks.
-- Recovery of a minimized/tray-hidden Caster window has not been accepted in a full unattended Windows test for this V1.1.
+- Recovery of a minimized/tray-hidden Caster window has not been accepted in a full unattended Windows test for this V1.2.
 - Windows startup is a shortcut for the signed-in user, **not a Windows service** and not guaranteed at power-off or while locked.
 - A schedule has mandatory start **and** end times; optional end time and independent per-schedule applications/sequences are not implemented.
 - The UI provides IT, EN, ES, FR but some advanced dialogs/log entries are still in Italian; full coverage is pending.

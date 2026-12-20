@@ -1,14 +1,16 @@
 ﻿#Requires AutoHotkey v2.0
-#SingleInstance Force
+#SingleInstance Ignore
 #NoTrayIcon
 #Include CasterLiveAutomation_ScheduleLib.ahk
+#Include CasterLiveAutomation_SessionLib.ahk
+#Include CasterLiveAutomation_ProcessLib.ahk
 Persistent()
 SetTitleMatchMode(2)
 CoordMode("Mouse", "Client")
 SendMode("Event")
 SetMouseDelay(100)
 
-; CasterLiveAutomation 1.1. Interactive Windows scheduler, protocol 1.1.
+; CasterLiveAutomation 1.2. Interactive Windows scheduler, protocol 1.2.
 ; Non eseguire azioni senza sessione confermata. Il pannello puo' essere nascosto.
 wCfg := A_ScriptDir "\CasterLiveAutomation_Settings.ini"
 wLogFilePath := A_ScriptDir "\CasterLiveAutomation_Log.txt"
@@ -30,9 +32,12 @@ try {
         FileAppend("[Session]`r`n", wRuntime, "UTF-16")
         IniWrite("idle", wRuntime, "Session", "Status")
     }
-    WLog("WORKER 1.1 AVVIATO | pianificazioni multiple con controllo conflitti")
-    WState("WorkerVersion", "1.1")
+    WLog("WORKER 1.2 AVVIATO | pianificazioni multiple con controllo conflitti")
+    WState("WorkerVersion", "1.2")
     WState("WorkerStartedAt", A_Now)
+    ; Separate heartbeat remains live during longer flows.
+    SetTimer(WHeartbeat, 10000)
+    WHeartbeat()
     SetTimer(MCheck, 5000)
     MCheck()
 } catch Error as e {
@@ -67,24 +72,39 @@ MDecision(category, reason) {
     }
     WState("WorkerLast" category "Decision", reason)
 }
+WHeartbeat(*) {
+    global wLastHeartbeat
+    now := A_Now
+    minute := FormatTime(now, "yyyyMMddHHmm")
+    WState("WorkerHeartbeat", now)
+    WState("WorkerLastCheck", FormatTime(now, "dd/MM/yyyy HH:mm:ss"))
+    if minute != wLastHeartbeat {
+        wLastHeartbeat := minute
+        WLog("WORKER ATTIVO | " minute)
+    }
+}
+WProcessOpen() {
+    global wCfg
+    return ProcessExist(IniRead(wCfg, "Config", "Process", "CasterLive DJ.exe"))
+}
+WArmed() {
+    global wCfg
+    return IniRead(wCfg, "V3", "Paused", "1") != "1" && IniRead(wCfg, "State", "WorkerStopRequested", "0") != "1"
+}
 MCheck(*) {
-    global wCfg, wBusy, wLastHeartbeat, wScheduleFile
+    global wCfg, wBusy, wScheduleFile, wRuntime
+    if wBusy
+        return
+    wBusy := true
     try {
         if IniRead(wCfg, "State", "WorkerStopRequested", "0") = "1" {
             WLog("WORKER FERMATO SU RICHIESTA")
             ExitApp()
         }
-        now := A_Now
-        minute := FormatTime(now, "yyyyMMddHHmm")
-        if minute != wLastHeartbeat {
-            wLastHeartbeat := minute
-            WState("WorkerHeartbeat", now)
-            WState("WorkerLastCheck", FormatTime(now, "dd/MM/yyyy HH:mm:ss"))
-            WLog("WORKER ATTIVO | " minute)
-        }
-        if wBusy
-            return
+        request := IniRead(wCfg, "Manual", "Request", "")
         if IniRead(wCfg, "V3", "Paused", "1") = "1" {
+            if request != ""
+                IniWrite("", wCfg, "Manual", "Request")
             MDecision("STATO", "Automazione sospesa")
             return
         }
@@ -92,75 +112,125 @@ MCheck(*) {
             MDecision("STATO", "File schedulazioni non trovato")
             return
         }
-        try {
-            jobs := SReadAll(wScheduleFile)
-            SValidateAll(jobs)
-        } catch Error as e {
-            WState("V3LastError", "Calendario non valido: " e.Message)
-            MDecision("STATO", "Calendario non valido: " e.Message)
+        jobs := SReadAll(wScheduleFile)
+        SValidateAll(jobs)
+        now := A_Now
+        ; One Worker owns all actions, including GUI requests. Consume before acting.
+        if request != "" {
+            IniWrite("", wCfg, "Manual", "Request")
+            MManual(request, jobs, now)
             return
         }
-        sessionState := MGet("Status", "idle")
-        if sessionState = "running" {
+        state := MGet("Status", "idle")
+        if state != "idle" && state != "complete" && !WProcessOpen() {
+            WLog("RECUPERO | sessione " MGet("Token") " stato=" state " | processo assente")
+            MState("Status", "complete")
+            if state = "running" || state = "starting"
+                WState("V3LastError", "Sessione interrotta: processo assente")
+            state := "complete"
+        }
+        ; Close the prior confirmed session once, including overdue close after a restart.
+        if state = "running" {
             endStamp := MGet("EndStamp")
             token := MGet("Token")
-            if !RegExMatch(endStamp, "^\d{14}$") {
-                MDecision("CLOSE", "Sessione attiva con chiusura mancante; intervento manuale")
-                return
+            if RegExMatch(endStamp, "^\d{14}$") && now < endStamp {
+                nextDue := SSelectStart(jobs, now, wRuntime, SCatchupSeconds(wCfg))
+                if !nextDue || nextDue["Token"] = token {
+                    MDecision("CLOSE", "Sessione " token " | chiusura " FormatTime(endStamp, "dd/MM HH:mm"))
+                    return
+                }
+                WLog("NUOVO EVENTO DOVUTO | chiusura anticipata di una sessione precedente incompatibile")
             }
-            late := DateDiff(now, endStamp, "Seconds")
-            if late < 0 {
-                MDecision("CLOSE", "Sessione " token " | chiusura " FormatTime(endStamp, "dd/MM HH:mm"))
-                return
+            ; A stale session from a long downtime has uncertain SEND state.
+            ; Do not make a late toggle. Recover the process without clicks at the new START.
+            if MGet("LastCloseAttemptToken") != token && RegExMatch(endStamp, "^\d{14}$")
+                && DateDiff(now, endStamp, "Seconds") <= 900 {
+                MExecuteClose(token)
+                state := MGet("Status")
+            } else {
+                MState("Status", "close_error")
+                MDecision("CLOSE", "Sessione scaduta, timestamp non valido o CLOSE gia' tentato; nessun clic SEND")
+                state := "close_error"
             }
-            if late > 900 {
-                MDecision("CLOSE", "Chiusura superata di " late " secondi: verifica SEND manualmente")
-                return
-            }
-            MExecuteClose(token)
+        }
+        now := A_Now
+        event := SSelectStart(jobs, now, wRuntime, SCatchupSeconds(wCfg))
+        if !event {
+            MDecision("START", "Nessun avvio recuperabile nella finestra di " (SCatchupSeconds(wCfg)//60) " minuti")
+            if state != "idle" && state != "complete"
+                MDecision("STATO", "Sessione " state " | recupero al prossimo avvio senza ripetere SEND")
             return
         }
-        if sessionState != "idle" && sessionState != "complete" {
-            MDecision("STATO", "Stato sessione '" sessionState "': controllare Caster e risolvere prima di riprendere")
+        ; Validate the new START before disrupting an old process.
+        steps := MValidateStart()
+        if !WArmed()
             return
-        }
-        today := SubStr(now, 1, 8) "000000"
-        for event in SOccurrencesOnDay(jobs, today) {
-            late := DateDiff(now, event["Start"], "Seconds")
-            if late < 0 || late > 180
-                continue
-            if MGet("LastAttemptToken") = event["Token"] {
-                MDecision("START", "Evento " event["Token"] " già tentato")
+        if WProcessOpen() {
+            ; Only recover a prior tracked session, never an externally opened app.
+            if state = "idle" || state = "complete" || !MRecoverPrior(event["Token"]) {
+                MDecision("START", "Evento " event["Token"] " in attesa: processo precedente non verificabile o non terminato")
                 return
             }
-            MExecuteStart(event)
-            return
         }
-        MDecision("START", "Nessun avvio previsto in questa finestra di 3 minuti")
+        if WProcessOpen()
+            return
+        ; Re-evaluate the calendar and eligibility after recovery rather than replay old events.
+        now := A_Now
+        jobs := SReadAll(wScheduleFile)
+        SValidateAll(jobs)
+        due := SSelectStart(jobs, now, wRuntime, SCatchupSeconds(wCfg))
+        if due && due["Token"] = event["Token"] && WArmed()
+            MExecuteStart(due, MValidateStart())
     } catch Error as e {
         WState("V3LastError", "Worker scheduler: " e.Message " riga " e.Line)
         WLog("ERRORE TIMER: " e.Message " | riga " e.Line " | " e.File)
+    } finally {
+        wBusy := false
     }
 }
-MExecuteStart(event) {
-    global wCfg, wBusy
-    process := IniRead(wCfg, "Config", "Process", "CasterLive DJ.exe")
-    if WFindCasterWindow(true) || ProcessExist(process) {
-        MDecision("START", "BLOCCATO: programma già aperto. Stato SEND non verificabile")
-        return
-    }
+MManual(request, jobs, now) {
+    global wCfg, wRuntime
+    p := StrSplit(request, "|")
     try {
-        steps := WReadSteps("StepsStart")
-        WCheckSteps(steps, "start")
-        executable := IniRead(wCfg, "Config", "ExePath", "")
-        if !FileExist(executable)
-            throw Error("Eseguibile non trovato: " executable)
+        if p.Length != 4 || !RegExMatch(p[3], "^\d{14}$") || now > p[3]
+            throw Error("Richiesta manuale scaduta o non valida")
+        if p[1] = "start" {
+            if WProcessOpen()
+                throw Error("Anticipa avvio: programma gia' aperto")
+            event := SSelectStart(jobs, now, wRuntime, SCatchupSeconds(wCfg), true)
+            if !event || event["Token"] != p[2] || event["End"] != p[4]
+                throw Error("Evento cambiato o gia' tentato")
+            MExecuteStart(event, MValidateStart())
+        } else if p[1] = "close" {
+            if !WProcessOpen() || MGet("Status") != "running" || MGet("Token") != p[2] || MGet("EndStamp") != p[4]
+                throw Error("Anticipa chiusura: nessuna sessione aperta e verificata")
+            MExecuteClose(p[2])
+        } else
+            throw Error("Richiesta manuale sconosciuta")
+        WLog("RICHIESTA MANUALE gestita | " p[1] " | " p[2])
     } catch Error as e {
-        MDecision("START", "Configurazione START errata: " e.Message)
-        return
+        WState("V3LastError", "MANUALE: " e.Message)
+        WLog("RICHIESTA MANUALE RIFIUTATA | " e.Message)
     }
-    wBusy := true
-    MState("LastAttemptToken", event["Token"])
+}
+MValidateStart() {
+    global wCfg
+    steps := WReadSteps("StepsStart")
+    WCheckSteps(steps, "start")
+    executable := IniRead(wCfg, "Config", "ExePath", "")
+    if !FileExist(executable)
+        throw Error("Eseguibile non trovato: " executable)
+    return steps
+}
+MExecuteStart(event, steps) {
+    global wCfg, wRuntime
+    if WProcessOpen() || SAttempted(wRuntime, event["Token"]) || !WArmed()
+        return
+    ; Clear ownership from the preceding occurrence only after process absence.
+    MState("CasterOwnedIdentity", "")
+    MState("CasterMainHwnd", "")
+    MState("CasterMainPid", "")
+    SRecordAttempt(wRuntime, event["Token"])
     MState("Token", event["Token"])
     MState("EndStamp", event["End"])
     MState("ScheduleId", event["Id"])
@@ -170,8 +240,8 @@ MExecuteStart(event) {
         WExecuteFlow("start", steps)
         if !WFindCasterWindow(true)
             throw Error("Programma assente dopo START")
-        MState("Status", "running")
         MState("LastStartToken", event["Token"])
+        MState("Status", "running")
         WState("WorkerLastEvent", "OK START " event["Name"] " " event["Token"])
         WState("V3LastError", "")
         WLog("OK START | " event["Token"] " | CLOSE " FormatTime(event["End"], "dd/MM HH:mm"))
@@ -179,33 +249,26 @@ MExecuteStart(event) {
         MState("Status", "start_error")
         WState("V3LastError", "START: " e.Message)
         WLog("ERRORE START | " e.Message " | riga " e.Line " | controllare SEND")
-    } finally {
-        wBusy := false
     }
 }
 MExecuteClose(token) {
-    global wCfg, wBusy
-    if MGet("LastCloseAttemptToken") = token {
-        MDecision("CLOSE", "CLOSE già tentato per la sessione " token)
+    if !WArmed() || MGet("Status") != "running"
+        return
+    if token = "" || MGet("LastStartToken") != token || MGet("LastCloseAttemptToken") = token {
+        MState("Status", "close_error")
+        WLog("CLOSE RIFIUTATO | START non confermato o CLOSE gia' tentato")
         return
     }
-    caster := WFindCasterWindow(true)
-    if !caster {
-        MDecision("CLOSE", "Finestra assente: non eseguo clic e non forzo chiusura")
-        return
-    }
-    try {
-        steps := WReadSteps("StepsClose")
-        WCheckSteps(steps, "close")
-    } catch Error as e {
-        MDecision("CLOSE", "Sequenza CLOSE non valida: " e.Message)
-        return
-    }
-    wBusy := true
+    ; Record before the first state-changing click; never repeat SEND.
     MState("LastCloseAttemptToken", token)
     MState("Status", "closing")
-    WLog("TRIGGER CLOSE | token=" token " | Caster HWND=" caster)
     try {
+        caster := WFindCasterWindow(true)
+        if !caster
+            throw Error("Finestra della sessione assente o non verificabile")
+        steps := WReadSteps("StepsClose")
+        WCheckSteps(steps, "close")
+        WLog("TRIGGER CLOSE | token=" token " | Caster HWND=" caster)
         WExecuteFlow("close", steps)
         MState("Status", "complete")
         MState("LastCloseToken", token)
@@ -216,10 +279,50 @@ MExecuteClose(token) {
         MState("Status", "close_error")
         WState("V3LastError", "CLOSE: " e.Message)
         WLog("ERRORE CLOSE | " e.Message " | riga " e.Line " | controllare SEND")
-    } finally {
-        wBusy := false
     }
 }
+MRecoverPrior(nextToken) {
+    ; Do not consume the next attempt until START actually runs.
+    if !WArmed() || MGet("Token") = "" || MGet("Token") = nextToken
+        return false
+    handle := WTrackedHandle(true)
+    if !handle
+        return false
+    try {
+        MState("Status", "recovering")
+        WLog("RECUPERO PRE-START | precedente=" MGet("Token") " nuovo=" nextToken)
+        try {
+            hwnd := WFindCasterWindow(true)
+            if hwnd {
+                ; One normal request, no clicks, no confirmation dialog assumptions.
+                WinClose(hwnd)
+            }
+        } catch Error as e {
+            WLog("CHIUSURA NORMALE RECUPERO non disponibile | " e.Message)
+        }
+        if !PWait(handle, 5000) {
+            if !WArmed()
+                throw Error("Recupero interrotto per pausa o arresto richiesto")
+            details := "diagnostica finestre non disponibile"
+            try details := WDescribeCasterWindows()
+            WLog("RECUPERO FORZATO | identita' processo verificata | " details)
+            if !DllCall("TerminateProcess", "Ptr", handle, "UInt", 1, "Int") && !PWait(handle, 0)
+                throw Error("Terminazione processo precedente non riuscita")
+            if !PWait(handle, 10000)
+                throw Error("Processo precedente non terminato dopo recupero forzato")
+        }
+        MState("Status", "complete")
+        WLog("RECUPERO OK | processo precedente terminato prima di " nextToken)
+        return true
+    } catch Error as e {
+        MState("Status", "close_error")
+        WLog("RECUPERO FALLITO | " e.Message)
+        return false
+    } finally {
+        DllCall("CloseHandle", "Ptr", handle)
+    }
+}
+
 
 ; --- Funzioni di esecuzione preservate dal Worker stabile V3.11 ---
 WReadSteps(section) {
@@ -291,28 +394,39 @@ WFlowHasOpenStep(steps) {
             return true
     return false
 }
+WTrackedHandle(terminate := false) {
+    global wCfg
+    return POpenOwned(MGet("CasterOwnedIdentity"), IniRead(wCfg, "Config", "ExePath", ""), terminate)
+}
 WOpenProgram() {
     global wCfg
-    target := "ahk_exe " IniRead(wCfg, "Config", "Process", "CasterLive DJ.exe")
-    hwnd := WFindCasterWindow(true)
-    processName := IniRead(wCfg, "Config", "Process", "CasterLive DJ.exe")
-    if !hwnd && !ProcessExist(processName) {
+    if !WProcessOpen() {
+        if MGet("CasterOwnedIdentity") != ""
+            throw Error("Processo della sessione scomparso: non lo riavvio")
         exe := IniRead(wCfg, "Config", "ExePath", "")
         if !FileExist(exe)
             throw Error("Eseguibile non trovato: " exe)
         WLog("APRI programma | " exe)
-        Run('"' exe '"')
-    } else
-        WLog("APRI: programma gia' aperto; attesa finestra")
-    ; Prima prova a rilevare anche le finestre nascoste nel tray.
-    deadline := DateAdd(A_Now, 45, "Seconds")
+        Run('"' exe '"', , , &pid)
+        identity := PCapture(pid, exe)
+        if identity = ""
+            throw Error("Percorso o identita' del processo non verificabili")
+        MState("CasterOwnedIdentity", identity)
+    } else {
+        handle := WTrackedHandle()
+        if !handle
+            throw Error("Programma aperto da un'altra sessione: nessun clic")
+        DllCall("CloseHandle", "Ptr", handle)
+    }
+    deadline := A_TickCount + 45000
     while !WFindCasterWindow(true) {
-        if DateDiff(A_Now, deadline, "Seconds") >= 0
+        if A_TickCount >= deadline
             throw Error("Finestra non disponibile entro 45 secondi dopo APRI")
         Sleep(250)
     }
     Sleep(1500)
 }
+
 
 ; Return the most plausible *main* Caster window, not the first WinExist() hit.
 ; Caster can expose a different 0x0 helper HWND while the main window is minimized.
@@ -321,6 +435,13 @@ WIsCasterWindow(hwnd) {
     if !hwnd || !DllCall("User32\IsWindow", "Ptr", hwnd, "Int")
         return false
     try {
+        owned := StrSplit(MGet("CasterOwnedIdentity"), "|")
+        if owned.Length != 2 || WinGetPID(hwnd) != Integer(owned[1])
+            return false
+        handle := WTrackedHandle()
+        if !handle
+            return false
+        DllCall("CloseHandle", "Ptr", handle)
         expectedProcess := StrLower(IniRead(wCfg, "Config", "Process", "CasterLive DJ.exe"))
         if StrLower(WinGetProcessName(hwnd)) != expectedProcess
             return false
@@ -406,7 +527,9 @@ WDescribeCasterWindows() {
             try {
                 size := WClientDimensions(candidate)
                 title := WinGetTitle(candidate)
-                details .= (details = "" ? "" : "; ") candidate "=" size[1] "x" size[2] " (" WWindowState(candidate) ", " title ")"
+                enabled := DllCall("User32\IsWindowEnabled", "Ptr", candidate, "Int")
+                owner := DllCall("User32\GetWindow", "Ptr", candidate, "UInt", 4, "Ptr")
+                details .= (details = "" ? "" : "; ") candidate "=" size[1] "x" size[2] " (" WWindowState(candidate) ", " title ", class=" WinGetClass(candidate) ", enabled=" enabled ", owner=" owner ")"
             } catch Error {
                 continue
             }
@@ -573,6 +696,8 @@ WClick(name) {
             throw Error("CLIC BLOCCATO " name ": impossibile ricontrollare la posizione")
         if NumGet(freshPt, 0, "Int") != screenX || NumGet(freshPt, 4, "Int") != screenY
             throw Error("CLIC BLOCCATO " name ": finestra spostata durante il clic")
+        if !WIsCasterWindow(hwnd)
+            throw Error("CLIC BLOCCATO: identita' della sessione cambiata")
         MouseClick("Left")
         MState("CasterMainHwnd", hwnd)
         MState("CasterMainPid", WinGetPID(hwnd))
@@ -582,14 +707,29 @@ WClick(name) {
     }
 }
 WClose() {
-    hwnd := WRememberedCasterWindow()
-    if !hwnd
-        hwnd := WFindCasterWindow(true)
-    if !hwnd
-        throw Error("Finestra CasterLive DJ non trovata durante la chiusura")
-    WLog("RICHIESTA CHIUSURA | HWND=" hwnd " | " WWindowState(hwnd))
-    WinClose(hwnd)
-    if !WinWaitClose(hwnd, , 12)
-        throw Error("Chiusura normale non riuscita: non forzo il processo")
-    WLog("FINESTRA CHIUSA")
+    handle := WTrackedHandle()
+    if !handle {
+        if MGet("CasterOwnedIdentity") != "" && !WProcessOpen() {
+            WLog("PROCESSO gia' terminato prima di CLOSE")
+            return
+        }
+        throw Error("Processo della sessione non verificabile durante CLOSE")
+    }
+    try {
+        hwnd := WRememberedCasterWindow()
+        if !hwnd
+            hwnd := WFindCasterWindow(true)
+        if !hwnd
+            throw Error("Finestra CasterLive DJ non trovata durante la chiusura")
+        WLog("RICHIESTA CHIUSURA | HWND=" hwnd " | " WWindowState(hwnd))
+        WinClose(hwnd)
+        ; Process termination is the criterion, not merely disappearance of a HWND.
+        if !PWait(handle, 30000) {
+            WLog("TIMEOUT CLOSE | finestre residue: " WDescribeCasterWindows())
+            throw Error("Processo ancora attivo dopo 30 secondi; recupero al prossimo START")
+        }
+        WLog("PROCESSO CHIUSO")
+    } finally {
+        DllCall("CloseHandle", "Ptr", handle)
+    }
 }

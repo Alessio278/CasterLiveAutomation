@@ -13,7 +13,7 @@ if ($version -notmatch '^\d+\.\d+$') { throw "Unsupported public version '$versi
 # Fail the release build if mandatory source/privacy/version checks fail.
 $python = Get-Command python -ErrorAction SilentlyContinue
 if (-not $python) { throw 'Python 3 is required for the source release checks.' }
-foreach ($test in @('check_sources.py', 'test_naming_migration.py', 'test_release_contract.py', 'test_repository_safety.py', 'test_language_ui_regression.py', 'test_window_recovery_static.py', 'test_documentation_links.py', 'test_branding_assets.py')) {
+foreach ($test in @('check_sources.py', 'test_naming_migration.py', 'test_release_contract.py', 'test_repository_safety.py', 'test_language_ui_regression.py', 'test_window_recovery_static.py', 'test_documentation_links.py', 'test_branding_assets.py', 'test_session_recovery_static.py')) {
     & $python.Source (Join-Path $repo "tests\$test")
     if ($LASTEXITCODE -ne 0) { throw "Release source check failed: $test" }
 }

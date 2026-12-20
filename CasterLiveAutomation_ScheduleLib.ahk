@@ -1,4 +1,4 @@
-﻿; CasterLiveAutomation 1.1 - shared calendar validation for GUI and Worker.
+﻿; CasterLiveAutomation 1.2 - shared calendar validation for GUI and Worker.
 ; Le date speciali sono DATE DI AVVIO. La chiusura puo' essere il giorno dopo.
 
 

@@ -2,6 +2,14 @@
 
 Significant project changes. Public versions use two components (`1.0`, `1.1`, `2.0`), independently of the original internal script and Worker protocol names.
 
+## [1.2] - Prepared 2026-12-20
+
+- Evaluate the next scheduled START independently of the preceding session's error; retain durable attempt tokens and recover eligible missed STARTs across midnight (configurable 1-120 minutes, default 15).
+- Verify process termination, allow 30 seconds for ordinary CLOSE and log windows still present. At the next eligible START, try graceful shutdown, then terminate the verified process if necessary. No replay of SEND or NEXT.
+- Bind clicks and recovery to the launched executable path, PID and creation time; refuse untracked or inaccessible processes.
+- Add Start early / Close early / Catch-up controls in IT, EN, ES and FR, Worker-side checks and expiring requests.
+- Add native session selection/process identity regressions and static contracts. Keep source and compiled Worker versions in sync. Real Caster acceptance is still required.
+
 ## [1.1] - Prepared 2026-12-08
 
 - Fix the next-event preview to read the schedule name from its occurrence. Route AutoHotkey test warnings to the CI log and retain captured output on timeout.

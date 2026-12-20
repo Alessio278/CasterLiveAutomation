@@ -1,4 +1,4 @@
-# Building the Windows distribution (V1.1)
+# Building the Windows distribution (V1.2)
 
 The program consists of **two cooperating Windows processes**: a GUI and a scheduling Worker. A compiled release therefore consists of **two EXEs**, not a single StagePad-style .NET single-file executable. Changing this requires a separate redesign and Windows testing.
 
@@ -14,7 +14,7 @@ From the repository root on Windows:
 .\scripts\Build-Windows.ps1
 ```
 
-The script checks compiler paths, compiles GUI and Worker, fails if either EXE is missing, and prepares `dist/CasterLiveAutomation-1.1-Windows-x64.zip`. The package must be unpacked into a **writable** directory with both executables together.
+The script checks compiler paths, compiles GUI and Worker, fails if either EXE is missing, and prepares `dist/CasterLiveAutomation-1.2-Windows-x64.zip`. The package must be unpacked into a **writable** directory with both executables together.
 
 ## Why the GUI launcher must be compiled differently
 

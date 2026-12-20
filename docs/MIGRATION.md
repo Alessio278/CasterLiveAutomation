@@ -1,4 +1,13 @@
-# Migration to CasterLiveAutomation 1.1
+# Migration to CasterLiveAutomation 1.2
+
+## From 1.1 to 1.2
+
+Pause and wait until CasterLive DJ is closed, exit both GUI and Worker, and back up the entire installation folder including all INIs. Never upgrade mid-session: 1.1 did not persist the process creation identity that 1.2 needs before automated actions on an existing process. Install all six matching source files or both matching 1.2 executables, verify the startup shortcut, then resume after checking the settings.
+
+The calendar format is unchanged. The new `[Attempts]` runtime section preserves attempts across manual and automatic START; the prior LastAttemptToken is retained during the first new attempt. `V3.CatchupMinutes` defaults to 15 and is configurable. If rolling back, close Caster, pause and exit both processes, restore the complete pre-update backup; do not combine mismatched GUI/Worker or replay a session already attempted by 1.2.
+
+The Worker does not kill processes launched before its ownership identity was captured. A one-time manual close is required if the 1.1 version left Caster running.
+
 
 ## From 1.0 to 1.1
 

@@ -2,12 +2,18 @@
 
 ![CasterLiveAutomation](../assets/branding/CasterLiveAutomation-logo.png)
 
-**Version 1.1**  
+**Version 1.2**  
 **Created by @Alessio278**
 
 [English](../README.md) | [Italiano](README.it.md) | [Español](README.es.md)
 
 CasterLiveAutomation automatise le démarrage et la fermeture de CasterLive DJ sous Windows, grâce à des programmations non chevauchantes et à des séquences d'actions personnalisables. Il s'agit d'un projet indépendant.
+
+## Démarrage/fermeture anticipés et rattrapage
+
+Avec le moteur actif et la configuration enregistrée, **Démarrer en avance** lance la prochaine session disponible en conservant sa fin prévue, uniquement si Caster est fermé. **Fermer en avance** termine une session active vérifiée. Confirmation requise; pas de répétition des événements.
+
+**Rattrapage** règle le délai de reprise (15 minutes par défaut, 1-120; jamais après la fin). Une erreur précédente ne verrouille plus les événements suivants. Si nécessaire, seul le processus identifié par chemin, PID et heure de création est terminé après une demande de fermeture normale, sans répéter SEND. Risque de perte de données non enregistrées; aucun processus externe/non identifié n'est terminé.
 
 ## Fonctions
 
@@ -27,7 +33,7 @@ La recherche a lieu au démarrage puis toutes les 24 heures, même lorsque la fe
 
 ## Démarrage
 
-Installez séparément AutoHotkey v2 et CasterLive DJ. Conservez les quatre fichiers `.ahk` dans le même dossier et exécutez `CasterLiveAutomation.ahk`. Sélectionnez l'application, créez une programmation, configurez les boutons nécessaires, puis choisissez **Reprendre**. Effectuez un essai complet sous surveillance, sans diffusion en cours.
+Installez séparément AutoHotkey v2 et CasterLive DJ. Conservez les six fichiers `.ahk` dans le même dossier et exécutez `CasterLiveAutomation.ahk`. Sélectionnez l'application, créez une programmation, configurez les boutons nécessaires, puis choisissez **Reprendre**. Effectuez un essai complet sous surveillance, sans diffusion en cours.
 
 La compilation Windows est expliquée dans [WINDOWS_BUILD.md](WINDOWS_BUILD.md). Aucun exécutable Windows n'a été validé dans cette session. Voir le [README principal](../README.md).
 

@@ -4,7 +4,7 @@
 
 The `.gitignore` reduces accidents, but **is not a security boundary**. Scan all staged files (`git diff --cached`) before push, including archive contents and screenshots. Do not publish diagnostics without sanitizing them.
 
-Public credit is exactly **Created by @Alessio278**, per the shared StagePad project decision. No personal full-name credit belongs in V1.1 repository documents, images or binaries. Third-party licenses/copyrights remain intact.
+Public credit is exactly **Created by @Alessio278**, per the shared StagePad project decision. No personal full-name credit belongs in V1.2 repository documents, images or binaries. Third-party licenses/copyrights remain intact.
 
 The GUI requests the latest public release over HTTPS from GitHub at startup and once per day by default. GitHub receives the connection IP and application user agent. The request has no credentials, settings, schedule data, log contents or installation identifier. Disable automatic checks in Updates. The preference and last notified tag are stored locally.
 

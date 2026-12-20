@@ -4,7 +4,7 @@
 
 **Open-source Windows scheduling and GUI automation for CasterLive DJ.**
 
-**Version 1.1** · **Created by @Alessio278** · [MIT source license](LICENSE)
+**Version 1.2** · **Created by @Alessio278** · [MIT source license](LICENSE)
 
 [Italiano](docs/README.it.md) | [Español](docs/README.es.md) | [Français](docs/README.fr.md) | [Installation](docs/INSTALLATION.md) | [Testing](docs/TEST.md) | [Known limitations](docs/KNOWN_LIMITATIONS.md)
 
@@ -25,6 +25,12 @@ The Windows build is checked automatically before publication; as with any GUI-b
 
 All schedules currently share the same target program and action sequences. The user must be signed in to Windows with the desktop **unlocked**; this is GUI automation, not a broadcasting API or a service.
 
+## Early START/CLOSE and automatic recovery
+
+Use **Start early** to start the next eligible unattempted session (including an ongoing missed session) without changing its planned end. **Close early** ends a verified running session once; neither control repeats its scheduled action. Both require an armed Worker, saved configuration and confirmation.
+
+**Catch-up** sets the recovery window for a missed START (default 15 minutes; 1-120). An ended session is never replayed. A failed earlier session is not a permanent lock: if its process is gone, the Worker reconciles the state. If still running at the next eligible START, the Worker requests normal shutdown without repeating SEND, then terminates only the process it launched and verified by executable path, PID and creation time if needed. Forced termination can lose unsaved Caster data. Untracked processes, blocked clicks or insufficient Windows permissions remain safety blockers.
+
 ## Annual extra dates
 
 In the schedule editor, select **Every year**, pick the day and month, and click **Add**. For a one-off date, leave **Every year** unchecked and pick a full date. You can mix both types with weekdays, or use extra dates alone. A new schedule starts with no selected dates.
@@ -38,7 +44,7 @@ The **Updates** tab checks the [GitHub releases page](https://github.com/Alessio
 ## Running from source
 
 1. Install [AutoHotkey v2](https://www.autohotkey.com/) and CasterLive DJ separately.
-2. Put `CasterLiveAutomation.ahk`, `CasterLiveAutomation_Worker.ahk`, `CasterLiveAutomation_ScheduleLib.ahk` and `CasterLiveAutomation_Updates.ahk` together in a writable folder.
+2. Put `CasterLiveAutomation.ahk`, `CasterLiveAutomation_Worker.ahk`, `CasterLiveAutomation_ScheduleLib.ahk`, `CasterLiveAutomation_Updates.ahk`, `CasterLiveAutomation_SessionLib.ahk` and `CasterLiveAutomation_ProcessLib.ahk` together in a writable folder.
 3. Double-click `CasterLiveAutomation.ahk`. The initial state is **PAUSED** and there are **no schedules**.
 4. Select the CasterLive DJ executable, create a schedule, calibrate the required buttons, review the sequences, and explicitly choose **Resume automation**.
 5. Complete a supervised START/CLOSE test with no live broadcast running.
@@ -70,6 +76,8 @@ CasterLiveAutomation.ahk              # GUI, schedule editor, diagnostics
 CasterLiveAutomation_Worker.ahk       # independent scheduler and safe clicks
 CasterLiveAutomation_ScheduleLib.ahk  # calendar and migration utilities
 CasterLiveAutomation_Updates.ahk      # GUI-only GitHub release checks
+CasterLiveAutomation_SessionLib.ahk   # attempt history and start selection
+CasterLiveAutomation_ProcessLib.ahk   # verified process ownership
 assets/branding/                      # logo PNG + Windows ICO resources
 scripts/Build-Windows.ps1             # Windows build and packaging
 tests/                               # source checks and AHK calendar tests

@@ -2,12 +2,18 @@
 
 ![CasterLiveAutomation](../assets/branding/CasterLiveAutomation-logo.png)
 
-**Versión 1.1**  
+**Versión 1.2**  
 **Created by @Alessio278**
 
 [English](../README.md) | [Italiano](README.it.md) | [Français](README.fr.md)
 
 CasterLiveAutomation automatiza el inicio y el cierre de CasterLive DJ en Windows mediante programaciones independientes, sin solapamientos, y secuencias de acciones configurables. No está afiliado al desarrollador de CasterLive DJ.
+
+## Inicio/cierre anticipados y recuperación
+
+Con el motor activo y la configuración guardada, **Adelantar inicio** inicia la próxima sesión disponible conservando su fin previsto, solo con Caster cerrado. **Adelantar cierre** termina una sesión activa verificada. Ambos requieren confirmación y no repiten los eventos.
+
+**Recuperación** configura el plazo (15 minutos por defecto, 1-120; nunca después del fin). Un fallo anterior no bloquea permanentemente el siguiente evento. Si es necesario, solo se termina el proceso identificado por ruta, PID y hora de creación, tras solicitar su cierre normal y sin repetir SEND. Puede perder datos no guardados; no termina procesos externos/no verificados.
 
 ## Funciones
 
@@ -27,7 +33,7 @@ La aplicación busca nuevas versiones al iniciarse y cada 24 horas, también en 
 
 ## Instalación
 
-Instala AutoHotkey v2 y CasterLive DJ por separado. Mantén los cuatro archivos `.ahk` juntos y ejecuta `CasterLiveAutomation.ahk`. Selecciona la aplicación, añade una programación, configura los botones utilizados y pulsa **Reanudar**. Realiza una prueba supervisada sin emisión en directo.
+Instala AutoHotkey v2 y CasterLive DJ por separado. Mantén los seis archivos `.ahk` juntos y ejecuta `CasterLiveAutomation.ahk`. Selecciona la aplicación, añade una programación, configura los botones utilizados y pulsa **Reanudar**. Realiza una prueba supervisada sin emisión en directo.
 
 Para compilaciones de Windows consulta [WINDOWS_BUILD.md](WINDOWS_BUILD.md); no se ha comprobado una distribución `.exe` en esta sesión. Más información en el [README principal](../README.md).
 
